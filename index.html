@@ -74,6 +74,20 @@
       touch-action: none;
     }
     #map-canvas:active { cursor: grabbing; }
+    #map-canvas { position: relative; z-index: 1; min-height:0; }
+    /* Ensure the map has real dimensions even if the external Tailwind CDN
+       is blocked when this local HTML file is opened offline. */
+    #map-screen { display:flex; flex-direction:column; height:100vh; height:100dvh; min-height:400px; overflow:hidden; }
+    #map-screen > header { flex:0 0 auto; }
+    #map-viewport { display:block; flex:1 1 auto; min-height:170px; position:relative; width:100%; overflow:hidden; }
+    #map-viewport > #map-canvas { position:absolute; inset:0; width:100%; height:100%; }
+    #map-viewport .absolute { position:absolute; }
+    #map-viewport .bottom-3 { bottom:12px; }
+    #map-viewport .left-3 { left:12px; }
+    #map-viewport .right-3 { right:12px; }
+    #map-viewport .top-3 { top:12px; }
+    #map-viewport .z-20 { z-index:20; }
+    #map-node-layer [data-map-id]:focus { outline: none; filter: drop-shadow(0 0 5px #fcad27); }
     /* Custom thin scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: var(--parchment); }
@@ -1417,6 +1431,8 @@
     let mapParticles = [];
     let mapDragging = false;
     let dragStartX = 0, dragStartY = 0;
+    let pointerOriginX = 0, pointerOriginY = 0;
+    let activePointerId = null;
     let dragMoved = false;
 
     function initParticles() {
@@ -1489,18 +1505,84 @@
     // 8. Canvas 2D 地圖渲染引擎
     // =========================================================================
     function startMapLoop() {
-      if (mapAnimId) cancelAnimationFrame(mapAnimId);
       let lastTime = performance.now();
       const tick = (now) => {
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
         lastTime = now;
-        if (state.screen === "MAP_EXPLORE" && mapCanvas && mapCtx) {
+        if (state.screen === "MAP_EXPLORE") {
           updateMovement(dt);
-          drawMap(now / 1000, dt);
+          updateSvgMapView();
         }
         mapAnimId = requestAnimationFrame(tick);
       };
       mapAnimId = requestAnimationFrame(tick);
+    }
+
+    // The map is native SVG, so terrain and markers remain visible even when
+    // the browser does not support some Canvas 2D drawing methods.
+    function buildSvgMap() {
+      const f = state.filter;
+      const nodes = TRIGGERS.filter(t => t.id !== "T01" && isMapNodeVisible(t));
+      const cur = TRIGGERS.find(t => t.id === state.currentNodeId);
+      const route = state.travelLog.map(x => TRIGGERS.find(t => t.id === x.id)).filter(Boolean);
+      const routePath = route.map((v, i) => `${i === 0 ? 'M' : 'L'}${v.x},${v.y}`).join(' ');
+      const coastline = '115,360 132,270 190,175 250,72 340,68 435,118 505,180 610,200 715,225 725,330 690,445 655,448 620,425 575,420 485,515 425,625 375,668 328,635 290,520 245,415 185,378';
+      const bgGrid = Array.from({length: 10}, (_,i) => `<line x1="${i*100}" y1="0" x2="${i*100}" y2="760"/>`).join('') + Array.from({length: 8}, (_,i) => `<line x1="0" y1="${i*100}" x2="1000" y2="${i*100}"/>`).join('');
+      return `<svg id="map-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" preserveAspectRatio="none" role="img" aria-label="南亞地圖，可點選景點並拖曳平移" tabindex="0" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;background:#193756">
+        <defs>
+          <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#35648a"/><stop offset="1" stop-color="#102942"/></linearGradient>
+          <linearGradient id="landGrad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7edd4"/><stop offset="1" stop-color="#decda8"/></linearGradient>
+        </defs>
+        <rect x="-1000" y="-1000" width="3000" height="3000" fill="url(#seaGrad)"/>
+        <g opacity=".17" stroke="#daeafa" stroke-width="1">${bgGrid}</g>
+        <polygon points="${coastline}" fill="url(#landGrad)" stroke="#8d795e" stroke-width="3"/>
+        <path d="M252 76 Q295 95 380 130 T610 206" fill="none" stroke="#a4a6a2" stroke-width="16" opacity=".35"/>
+        <g fill="#a2ab94" opacity=".5"><path d="M280 100 L350 124 L430 135 L522 205 L410 194 Z"/><path d="M315 230 L491 350 L385 580 L310 475 Z" opacity=".3"/></g>
+        <g fill="#efe3c2" stroke="#ac987c" stroke-width="2">
+          <path d="M427 640 Q457 640 478 680 L463 730 Q438 739 418 707 Q407 671 427 640Z"/>
+          <ellipse cx="546" cy="745" rx="25" ry="12"/>
+          <path d="M564 212 L596 218 L604 244 L564 245Z"/>
+        </g>
+        <g font-size="21" font-family="sans-serif" font-weight="bold" fill="#746d61" opacity=".65" text-anchor="middle">
+          <text x="345" y="365">印 度</text><text x="526" y="190">尼泊爾</text><text x="198" y="265">巴基斯坦</text><text x="640" y="354">孟加拉</text><text x="456" y="718">斯里蘭卡</text>
+        </g>
+        <g font-size="17" font-family="sans-serif" fill="#e4f0f4" opacity=".8" text-anchor="middle">
+          <text x="130" y="595">阿 拉 伯 海</text><text x="675" y="564">孟 加 拉 灣</text><text x="650" y="729">印 度 洋</text>
+        </g>
+        ${route.length > 1 ? `<path d="${routePath}" stroke="#ee863a" stroke-width="4" fill="none" stroke-dasharray="9 6"/>` : ''}
+        <g id="map-node-layer">${nodes.map(t => {
+          const visited = state.visitedIds.includes(t.id);
+          const here = t.id === state.currentNodeId;
+          const meta = CAT_META[t.cat] || CAT_META.human;
+          return `<g data-map-id="${t.id}" tabindex="0" role="button" aria-label="${t.name}，點選規劃路線" style="cursor:pointer">
+            <circle cx="${t.x}" cy="${t.y}" r="20" fill="#fff" fill-opacity="0"/>
+            ${here ? `<circle cx="${t.x}" cy="${t.y}" r="17" fill="none" stroke="#ed642b" stroke-width="4"/>` : ''}
+            <circle cx="${t.x}" cy="${t.y}" r="8" fill="${visited ? '#2d6a4f' : meta.color}" stroke="#fff9eb" stroke-width="2.5"/>
+            ${AIRPORT_HUBS.has(t.id) ? `<text x="${t.x+12}" y="${t.y-11}" fill="#173658" font-size="13">✈</text>` : ''}
+            <text x="${t.x}" y="${t.y+24}" text-anchor="middle" font-size="11" font-weight="bold" font-family="sans-serif" paint-order="stroke" stroke="#fff8e8" stroke-width="3" stroke-linejoin="round" fill="#172c40">${t.name.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text>
+          </g>`;
+        }).join('')}</g>
+        <g id="map-player" style="pointer-events:none">
+          <circle cx="${state.px}" cy="${state.py}" r="13" fill="#ffcf62" stroke="#9b3e19" stroke-width="4"/>
+          <circle cx="${state.px}" cy="${state.py}" r="4" fill="#9b3e19"/>
+        </g>
+      </svg>`;
+    }
+
+    function updateSvgMapView() {
+      const svg = document.getElementById('map-canvas');
+      if (!svg || svg.namespaceURI !== 'http://www.w3.org/2000/svg') return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      // Keep world aspect ratio and keep coordinates aligned with hit testing.
+      const vw = rect.width / Math.max(.65, state.zoom);
+      const vh = rect.height / Math.max(.65, state.zoom);
+      svg.setAttribute('viewBox', `${state.camX - vw/2} ${state.camY - vh/2} ${vw} ${vh}`);
+      const player = svg.querySelector('#map-player');
+      if (player) {
+        const circles = player.querySelectorAll('circle');
+        circles.forEach(circle => { circle.setAttribute('cx', state.px); circle.setAttribute('cy', state.py); });
+      }
     }
 
     function updateMovement(dt) {
@@ -1902,63 +1984,95 @@
       return { wx, wy };
     }
 
+    function findMapNode(clientX, clientY) {
+      const { wx, wy } = screenToWorld(clientX, clientY);
+      // Use a generous screen-space touch target, avoiding tiny map markers.
+      const radius = 25 / Math.max(0.65, state.zoom);
+      let best = null, closest = radius;
+      for (const tr of TRIGGERS) {
+        if (!isMapNodeVisible(tr)) continue;
+        const distance = Math.hypot(wx - tr.x, wy - tr.y);
+        if (distance < closest) { best = tr; closest = distance; }
+      }
+      return best;
+    }
+
+    function isMapNodeVisible(tr) {
+      if (state.filter === "unvisited") return !state.visitedIds.includes(tr.id);
+      if (state.filter === "nature") return tr.cat === "nature" || tr.cat === "human";
+      return state.filter === "all" || tr.cat === state.filter;
+    }
+
     function bindMapEvents() {
       mapCanvas = document.getElementById("map-canvas");
       if (!mapCanvas) return;
-      mapCtx = mapCanvas.getContext("2d");
-
+      mapCtx = null;
+      updateSvgMapView();
+      mapDragging = false;
+      dragMoved = false;
+      activePointerId = null;
+      mapCanvas.querySelectorAll('[data-map-id]').forEach(el => {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault(); openRoutePlanner(el.dataset.mapId);
+          }
+        });
+      });
       mapCanvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        e.preventDefault();
         mapDragging = true;
         dragMoved = false;
-        dragStartX = e.clientX;
-        dragStartY = e.clientY;
-        mapCanvas.setPointerCapture(e.pointerId);
+        activePointerId = e.pointerId;
+        pointerOriginX = dragStartX = e.clientX;
+        pointerOriginY = dragStartY = e.clientY;
+        try { mapCanvas.setPointerCapture(e.pointerId); } catch (_) {}
       });
       mapCanvas.addEventListener("pointermove", (e) => {
-        if (mapDragging) {
+        if (mapDragging && e.pointerId === activePointerId) {
           const dx = e.clientX - dragStartX;
           const dy = e.clientY - dragStartY;
-          if (Math.hypot(dx, dy) > 6) dragMoved = true;
-          state.camX -= dx / state.zoom;
-          state.camY -= dy / state.zoom;
+          // Compare against the original down coordinate, not the last move.
+          if (Math.hypot(e.clientX - pointerOriginX, e.clientY - pointerOriginY) > 7) dragMoved = true;
+          if (dragMoved) {
+            state.camX -= dx / state.zoom;
+            state.camY -= dy / state.zoom;
+          }
           dragStartX = e.clientX;
           dragStartY = e.clientY;
-        } else {
-          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
-          let hit = null, minD = 18 / state.zoom;
-          for (const tr of TRIGGERS) {
-            const d = Math.hypot(wx - tr.x, wy - tr.y);
-            if (d < minD) { minD = d; hit = tr; }
-          }
-          if (hit !== state.hoverNode) {
-            state.hoverNode = hit;
-            state.hoverX = e.clientX;
-            state.hoverY = e.clientY;
-            updateHoverTooltip();
-          }
+        } else if (!mapDragging) {
+          state.hoverNode = findMapNode(e.clientX, e.clientY);
+          state.hoverX = e.clientX;
+          state.hoverY = e.clientY;
+          updateHoverTooltip();
+          mapCanvas.style.cursor = state.hoverNode ? "pointer" : "grab";
         }
       });
       mapCanvas.addEventListener("pointerup", (e) => {
-        if (!mapDragging) return;
+        if (!mapDragging || e.pointerId !== activePointerId) return;
+        const wasDrag = dragMoved || Math.hypot(e.clientX - pointerOriginX, e.clientY - pointerOriginY) > 7;
         mapDragging = false;
-        if (!dragMoved) {
-          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
-          let hit = null;
-          let minD = 22 / state.zoom;
-          for (const tr of TRIGGERS) {
-            const d = Math.hypot(wx - tr.x, wy - tr.y);
-            if (d < minD) { minD = d; hit = tr; }
-          }
-          SFX.step();
-          if (hit) {
-            openRoutePlanner(hit.id);
-          }
+        activePointerId = null;
+        if (!wasDrag) {
+          const hitElement = e.target.closest?.('[data-map-id]');
+          const hit = hitElement ? TRIGGERS.find(t => t.id === hitElement.dataset.mapId) : findMapNode(e.clientX, e.clientY);
+          if (hit) { SFX.step(); openRoutePlanner(hit.id); }
         }
+      });
+      mapCanvas.addEventListener("pointercancel", () => { mapDragging = false; activePointerId = null; });
+      mapCanvas.addEventListener("lostpointercapture", () => { mapDragging = false; activePointerId = null; });
+      mapCanvas.addEventListener("pointerleave", () => {
+        state.hoverNode = null;
+        updateHoverTooltip();
       });
       mapCanvas.addEventListener("wheel", (e) => {
         e.preventDefault();
+        const before = screenToWorld(e.clientX, e.clientY);
         const factor = e.deltaY < 0 ? 1.12 : 0.89;
         state.zoom = Math.max(0.65, Math.min(2.6, state.zoom * factor));
+        const after = screenToWorld(e.clientX, e.clientY);
+        state.camX += before.wx - after.wx;
+        state.camY += before.wy - after.wy;
       }, { passive: false });
     }
 
@@ -2550,7 +2664,7 @@
       } else if (state.screen === "MAP_EXPLORE") {
         const isWarn = state.hp <= 30 || state.money < 5000 || state.vig < 30 || state.vig > 82;
         html = `
-          <div class="h-screen flex flex-col overflow-hidden">
+          <div id="map-screen" class="h-screen flex flex-col overflow-hidden">
             <!-- Top HUD -->
             <header class="shrink-0 z-30 border-b border-[var(--edge)] bg-[var(--paper)] px-2 sm:px-3 py-2">
               <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -2575,8 +2689,8 @@
             </header>
 
             <!-- Map Viewport -->
-            <div class="relative flex-1 w-full overflow-hidden">
-              <canvas id="map-canvas"></canvas>
+            <div id="map-viewport" class="relative flex-1 min-h-0 w-full overflow-hidden" style="background:#1b365d;">
+              ${buildSvgMap()}
               <div id="map-tooltip" style="display:none" class="fixed z-40 pointer-events-none px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--edge)] shadow-lg text-xs max-w-[220px]"></div>
 
               <!-- Floating Bottom-Left Filters -->
@@ -2584,6 +2698,12 @@
                 ${[
                   ["all","全部"], ["unvisited","未造訪"], ["nature","自然人文"], ["econ","經濟地緣"], ["scam","詐騙實務"], ["danger","高危生死"]
                 ].map(([k, lb]) => `<button data-filter="${k}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow ${state.filter===k ? "bg-[var(--ocean)] text-white" : "bg-[var(--paper)] border border-[var(--edge)]"}">${lb}</button>`).join("")}
+                <label for="map-destination" class="sr-only">選擇地圖目的地</label>
+                <select id="map-destination" aria-label="選擇地圖目的地" class="max-w-[155px] sm:max-w-[220px] px-2 py-1.5 rounded-lg text-xs font-bold shadow bg-[var(--paper)] border border-[var(--edge)]">
+                  <option value="">選擇目的地…</option>
+                  ${TRIGGERS.filter(t => t.id !== "T01").map(t => `<option value="${t.id}">${t.id} ${t.name}</option>`).join("")}
+                </select>
+                <button id="btn-map-go" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow bg-[var(--green)] text-white">前往／規劃</button>
                 <button id="btn-rec" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow bg-[var(--orange)] text-white">🧭 推薦下一站</button>
               </div>
 
@@ -2722,6 +2842,16 @@
       });
       if (q("toggle-sfx")) q("toggle-sfx").onclick = () => { SFX.enabled = !SFX.enabled; render(); };
       if (q("btn-home-end")) q("btn-home-end").onclick = () => finishEnding("safe");
+      if (q("btn-map-go")) q("btn-map-go").onclick = () => {
+        const id = q("map-destination")?.value;
+        if (!id) { q("map-destination")?.focus(); return; }
+        const tr = TRIGGERS.find(t => t.id === id);
+        if (tr) { state.camX = tr.x; state.camY = tr.y; openRoutePlanner(id); }
+      };
+      if (q("map-destination")) q("map-destination").onchange = (e) => {
+        const tr = TRIGGERS.find(t => t.id === e.target.value);
+        if (tr) { state.camX = tr.x; state.camY = tr.y; openRoutePlanner(tr.id); }
+      };
       if (q("btn-rec")) q("btn-rec").onclick = recommendNext;
       if (q("btn-zi")) q("btn-zi").onclick = () => { state.zoom = Math.min(2.6, state.zoom * 1.2); };
       if (q("btn-zo")) q("btn-zo").onclick = () => { state.zoom = Math.max(0.65, state.zoom * 0.82); };
