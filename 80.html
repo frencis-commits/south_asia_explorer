@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>季風下的背包客：南亞 80 景與危機</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --parchment: #f4ebd8;
+      --parchment-deep: #e8dac0;
+      --paper: #fdfaf2;
+      --ink: #241e18;
+      --ink-muted: #5c5042;
+      --ocean: #1b365d;
+      --ocean-deep: #102440;
+      --green: #2d6a4f;
+      --indigo: #2e4073;
+      --amber: #b86b00;
+      --orange: #c9561e;
+      --brick: #9b2226;
+      --edge: #ccb996;
+      --shadow: 0 10px 30px rgba(27, 54, 93, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: var(--parchment);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    .font-serif-tc { font-family: 'Noto Serif TC', Georgia, serif; }
+    .atlas-card {
+      background: var(--paper);
+      border: 1.5px solid var(--edge);
+      box-shadow: var(--shadow);
+    }
+    .atlas-sub {
+      background: var(--parchment-deep);
+      border: 1px solid var(--edge);
+    }
+    .btn-primary {
+      background: var(--orange);
+      color: #fff;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary {
+      background: var(--ocean);
+      color: #fff;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-secondary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.25s ease forwards; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(155, 34, 38, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(155, 34, 38, 0); }
+    }
+    .crisis-ring { animation: pulseBorder 1.5s infinite; border-color: var(--brick) !important; }
+    #map-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #map-canvas:active { cursor: grabbing; }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--parchment); }
+    ::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 99px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script>
+  (function() {
+    "use strict";
+
+    // =========================================================================
+    // 1. Web Audio API 輕量合成音效引擎
+    // =========================================================================
+    const SFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, dur, type = "sine", vol = 0.08, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (e) {}
+      },
+      step() { this.tone(190 + Math.random() * 40, 0.06, "triangle", 0.04); },
+      arrive() { this.tone(523, 0.12, "sine", 0.07); this.tone(659, 0.18, "sine", 0.07, 0.08); },
+      good() { this.tone(440, 0.14, "sine", 0.07); this.tone(554, 0.14, "sine", 0.07, 0.09); this.tone(659, 0.28, "sine", 0.07, 0.18); },
+      scam() { this.tone(320, 0.12, "sawtooth", 0.06); this.tone(240, 0.18, "sawtooth", 0.06, 0.12); },
+      danger() { this.tone(110, 0.35, "sawtooth", 0.09); this.tone(82, 0.45, "triangle", 0.09, 0.18); },
+      ending() {
+        [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.35, "sine", 0.07, i * 0.12));
+      }
+    };
+
+    // =========================================================================
+    // 2. 常數與設定資料
+    // =========================================================================
+    const STORAGE_KEY = "south_asia_80_atlas_v2";
+
+    const CAT_META = {
+      nature: { label: "自然地形", color: "#2d6a4f", shape: "triangle" },
+      human:  { label: "人文宗教", color: "#2e4073", shape: "circle" },
+      econ:   { label: "經濟地緣", color: "#b86b00", shape: "square" },
+      scam:   { label: "詐騙實務", color: "#c9561e", shape: "diamond" },
+      danger: { label: "天災生死", color: "#9b2226", shape: "hex" }
+    };
+
+    const GENDERS = {
+      f: { id: "f", label: "女性", short: "女", note: "解鎖女性車廂／婦女協力社友善支線；夜間警覺與服裝禮儀要求較高。" },
+      m: { id: "m", label: "男性", short: "男", note: "提高街頭換匯、酒局詐財機率；易開啟茶館與商人長老對話。" },
+      x: { id: "x", label: "非二元／不指定", short: "多元", note: "部分保守區旅宿與邊境查驗需額外合規確認，具備中立觀察視角。" }
+    };
+
+    const AGES = {
+      youth:  { id: "youth",  label: "18–22 歲（青年背包客）", short: "青年", money: 48000, hp: 100, vig: 44, note: "體力恢復佳但預算吃緊，易受便宜無保險或同儕冒險影響。" },
+      adult:  { id: "adult",  label: "23–40 歲（青壯年）",     short: "青壯", money: 72000, hp: 96,  vig: 56, note: "資源與體力最均衡，但較易被鎖定為高價套裝詐騙目標。" },
+      mid:    { id: "mid",    label: "41–59 歲（中年壯世代）", short: "中年", money: 96000, hp: 88,  vig: 66, note: "財力寬裕、防詐直覺較強；連續酷熱健行體力消耗較快。" },
+      senior: { id: "senior", label: "60 歲以上（樂齡銀髮）",  short: "60+",  money: 112000,hp: 78,  vig: 70, note: "高山症／熱浪高風險；但獲在地長輩禮讓、文化交流好感高。" }
+    };
+
+    const GROUPS = {
+      solo:   { id: "solo",   label: "獨行（1人）",          short: "獨行",   costMult: 1.0, vigMod: 0,  note: "彈性最高、開銷最省、奇遇多；孤立與夜間風險最高。" },
+      duo:    { id: "duo",    label: "雙人（情侶／好友）",    short: "雙人",   costMult: 1.15,vigMod: 6,  note: "可互相顧行李與抓破綻；保守區禮儀與旅伴意見需磨合。" },
+      kids:   { id: "kids",   label: "家庭親子：帶兒童（3–5人）", short: "帶兒童", costMult: 1.4, vigMod: 4,  note: "腹瀉、防蚊、走失與野生動物安全考驗加重。" },
+      elder:  { id: "elder",  label: "家庭親子：帶長輩（3–5人）", short: "帶長輩", costMult: 1.45,vigMod: 8,  note: "重視無障礙如廁與醫療備援；易遇高價藥材／土產推銷。" },
+      squad:  { id: "squad",  label: "小型親友團（4–6人）",  short: "親友團", costMult: 1.35,vigMod: 2,  note: "包車攤平且夜行較安全；但易脫隊失散並成高利潤詐騙目標。" }
+    };
+
+    const SEASONS = {
+      cool:    { id: "cool",    label: "乾涼季（11–2月）",     short: "乾涼季", desc: "東北季風吹拂，全境乾爽宜人；高海拔寒冷降雪，北印冬季易有霧霾。" },
+      hot:     { id: "hot",     label: "熱季（3–5月）",       short: "熱季",   desc: "北印與塔爾沙漠極端高溫熱浪，中暑與缺水警戒頻發。" },
+      monsoon: { id: "monsoon", label: "西南季風雨季（6–9月）", short: "雨季",   desc: "阿拉伯海與孟加拉灣強降雨，西高止山與尼泊爾易崩塌，孟加拉易洪患氣旋。" }
+    };
+
+    const START_PORTS = [
+      { id: "T04", country: "印度",     city: "新德里",       visa: "需電子簽（e-Visa），無邦交仰賴駐印度代表處" },
+      { id: "T22", country: "印度",     city: "孟買",         visa: "需電子簽（e-Visa），商旅樞紐" },
+      { id: "T30", country: "印度",     city: "加爾各答",     visa: "需電子簽（e-Visa），東印門戶" },
+      { id: "T36", country: "尼泊爾",   city: "加德滿都",     visa: "落地簽相對友善，登山須另辦許可" },
+      { id: "T46", country: "巴基斯坦", city: "伊斯蘭馬巴德", visa: "簽證審查嚴格，邊境區域多限制" },
+      { id: "T55", country: "斯里蘭卡", city: "可倫坡",       visa: "需電子旅行授權（ETA）" },
+      { id: "T63", country: "孟加拉",   city: "達卡",         visa: "台灣旅客需提前辦理紙本／邀請簽證" },
+      { id: "T71", country: "不丹",     city: "帕羅",         visa: "須繳納每日永續發展費（SDF）與預約行程" },
+      { id: "T76", country: "馬爾地夫", city: "馬列",         visa: "觀光落地簽友善，注意環礁環保規定" }
+    ];
+
+    // 樞紐機場與港口網絡（禁止隨意跨海／跨區瞬移）
+    const AIRPORT_HUBS = new Set(["T04","T06","T22","T30","T32","T36","T46","T54","T55","T63","T71","T76"]);
+    const PORT_HUBS = new Set(["T22","T28","T30","T31","T34","T54","T55","T76"]);
+    const ISLAND_MALDIVES = new Set(["T76","T77","T78","T79","T80"]);
+    const ISLAND_SRILANKA = new Set(["T55","T56","T57","T58","T59","T60","T61","T62"]);
+    const BHUTAN_IDS = new Set(["T71","T72","T73","T74","T75"]);
+
+    // 經緯度換算（對應邏輯地圖 1000×760：lon 65~95 -> x 100~760, lat 2~38 -> y 740~75）
+    function getLatLon(tr) {
+      if (tr.id === "T01") return { lat: 25.07, lon: 121.23 }; // 桃園機場
+      const lon = 65 + ((tr.x - 100) / 660) * 30;
+      const lat = 38 - ((tr.y - 75) / 665) * 36;
+      return { lat, lon };
+    }
+
+    function haversineKm(a, b) {
+      if (!a || !b || a.id === b.id) return 0;
+      const p1 = getLatLon(a), p2 = getLatLon(b);
+      const R = 6371;
+      const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+      const dLon = (p2.lon - p1.lon) * Math.PI / 180;
+      const s1 = Math.sin(dLat / 2), s2 = Math.sin(dLon / 2);
+      const h = s1 * s1 + Math.cos(p1.lat * Math.PI / 180) * Math.cos(p2.lat * Math.PI / 180) * s2 * s2;
+      return Math.max(10, Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h)))));
+    }
+
+    function getLandmass(tr) {
+      if (tr.id === "T01") return "taiwan";
+      if (ISLAND_MALDIVES.has(tr.id)) return "maldives";
+      if (ISLAND_SRILANKA.has(tr.id)) return "srilanka";
+      if (BHUTAN_IDS.has(tr.id)) return "bhutan";
+      return "mainland";
+    }
+
+    function getTerrainMult(a, b, season) {
+      let mult = 1.0;
+      const mtRegions = ["拉達克","喜馬拉雅","加德滿都","波卡拉","北部山區","帕羅","廷布","山區"];
+      if (mtRegions.includes(a.region) || mtRegions.includes(b.region) || BHUTAN_IDS.has(a.id) || BHUTAN_IDS.has(b.id)) {
+        mult = Math.max(mult, 1.9);
+      }
+      if (season === "monsoon" && (
+        a.country === "孟加拉" || b.country === "孟加拉" ||
+        a.region === "西高止山" || b.region === "西高止山" ||
+        a.region === "三角洲" || b.region === "三角洲"
+      )) {
+        mult = Math.max(mult, 1.5);
+      }
+      return mult;
+    }
+
+    function getDailyQuotaMax(st) {
+      let base = 320;
+      if (st.age === "youth" && st.group === "solo") base *= 1.15;
+      else if (st.age === "senior" || st.group === "kids" || st.group === "elder") base *= 0.8;
+      else if (st.group === "squad") base *= 0.9;
+      return Math.round(base);
+    }
+
+    function findNearestAirport(tr) {
+      let best = null, bestD = Infinity;
+      for (const id of AIRPORT_HUBS) {
+        const hub = TRIGGERS.find(t => t.id === id);
+        if (!hub || getLandmass(hub) !== getLandmass(tr)) continue;
+        const d = haversineKm(tr, hub);
+        if (d < bestD) { bestD = d; best = hub; }
+      }
+      return { hub: best, dist: bestD };
+    }
+
+    function computeRouteOptions(fromTr, toTr, st) {
+      const distKm = haversineKm(fromTr, toTr);
+      const mult = getTerrainMult(fromTr, toTr, st.season);
+      const effKm = Math.round(distKm * mult);
+      const mFrom = getLandmass(fromTr), mTo = getLandmass(toTr);
+      const sameLand = mFrom === mTo;
+      const isIslandCrossing = (mFrom === "maldives" || mTo === "maldives" || mFrom === "srilanka" || mTo === "srilanka") && !sameLand;
+      const isBhutanBorder = (mFrom === "bhutan" || mTo === "bhutan") && !sameLand;
+      const isLocLock = (fromTr.id === "T51" && toTr.country === "印度") || (toTr.id === "T51" && fromTr.country === "印度");
+      const opts = [];
+
+      // 1. 陸路短程（嘟嘟車／巴士／健行）
+      if (sameLand && !isLocLock && effKm <= st.dailyMoveLeft) {
+        opts.push({
+          type: "land", label: "陸路短程（嘟嘟車／巴士／健行）", icon: "🚐",
+          days: 0, cost: Math.round(distKm * 3.5 * GROUPS[st.group].costMult), hp: -Math.min(6, Math.ceil(effKm / 90)),
+          effCost: effKm, desc: `今日配額充足，消耗等效里程 ${effKm} km，當天直達！`, ok: true
+        });
+      }
+
+      // 2. 長程火車／國道客運（同陸塊且非隔離）
+      if (sameLand && !isBhutanBorder && !isLocLock && effKm > st.dailyMoveLeft) {
+        const days = Math.max(1, Math.ceil(effKm / 680));
+        const cost = Math.round((distKm * 2.2 + days * 550) * GROUPS[st.group].costMult);
+        opts.push({
+          type: "train", label: "長程火車／國道客運", icon: "🚆",
+          days, cost, hp: -Math.min(18, days * 5),
+          effCost: 0, desc: `跨越 ${distKm} km（含地形加權 ${effKm} km），需耗時 ${days} 天。`, ok: (st.day + days <= st.maxDays)
+        });
+      }
+
+      // 3. 內陸／跨國航班（僅能從機場樞紐起飛）
+      if (AIRPORT_HUBS.has(fromTr.id) && AIRPORT_HUBS.has(toTr.id)) {
+        const isLongTransfer = (distKm > 1500) || (fromTr.country === "尼泊爾" && toTr.country === "馬爾地夫") || (fromTr.country === "馬爾地夫" && toTr.country === "尼泊爾");
+        const days = isLongTransfer ? 2 : 1;
+        const cost = Math.round((isLongTransfer ? 9500 : (mFrom === mTo ? 3600 : 5800) + distKm * 1.4) * GROUPS[st.group].costMult);
+        const viaNote = isLongTransfer ? "需經新德里／可倫坡轉機，" : "直飛航線，";
+        opts.push({
+          type: "flight", label: isLongTransfer ? "跨國轉機航班（2 段航程）" : "內陸／跨國直飛航班", icon: "✈️",
+          days, cost, hp: -2,
+          effCost: 0, desc: `${viaNote}含安檢通關耗時 ${days} 天（總價 NT$${cost.toLocaleString()}）。`, ok: (st.day + days <= st.maxDays)
+        });
+      }
+
+      // 4. 跨海渡輪／快艇（港口互通）
+      if (isIslandCrossing && PORT_HUBS.has(fromTr.id) && PORT_HUBS.has(toTr.id)) {
+        const days = distKm > 650 ? 2 : 1;
+        const cost = Math.round((1800 + distKm * 2.1) * GROUPS[st.group].costMult);
+        opts.push({
+          type: "ferry", label: "跨海渡輪／快艇", icon: "⛴️",
+          days, cost, hp: st.season === "monsoon" ? -10 : -4,
+          effCost: 0, desc: `港口對開航程約 ${distKm} km，耗時 ${days} 天${st.season === "monsoon" ? "（雨季風浪大！）" : ""}。`, ok: (st.day + days <= st.maxDays)
+        });
+      }
+
+      return { distKm, effKm, mult, sameLand, isIslandCrossing, isBhutanBorder, isLocLock, opts };
+    }
+
+    // =========================================================================
+    // 3. 行前整備裝備與完整 80 景觸發資料（TRIGGERS: T01–T80）
+    // =========================================================================
+    const GEAR_ITEMS = [
+      { id: "meds",      name: "常備腸胃與防蚊藥包", cost: 1800, desc: "降低飲食腹瀉、登革熱與高山反應的體力扣減。" },
+      { id: "pouch",     name: "貼身暗袋與分散錢包", cost: 1200, desc: "遭遇街頭詐騙或扒竊時，大幅減輕金錢損失。" },
+      { id: "gear",      name: "防雨登山鞋與頭燈",   cost: 3200, desc: "減少沙漠、山區崩塌與雨季惡劣路況的健康傷害。" },
+      { id: "insurance", name: "高額旅平險（含後送）", cost: 4800, desc: "遇高海拔救援、極限運動與強制費率糾紛可大額理賠。" }
+    ];
+
+    const TRIGGERS = [
+      // ---- 台灣起飛 (T01) ----
+      {
+        id: "T01", country: "台灣", region: "桃園", name: "桃園機場出發櫃檯", cat: "econ", x: 935, y: 105,
+        textbook: "台印關係與出境檢核",
+        desc: "你提著背包抵達桃園機場，地勤提醒南亞多數國家與台灣無正式邦交，簽證與急難保險務必事先確認。",
+        insight: "台灣旅客前往印度須申請 e-Visa、孟加拉須預辦簽證、不丹須預繳 SDF；海外急難主要仰賴駐印度代表處協助。",
+        choices: [
+          { l: "確認離線簽證影本、緊急聯絡人與外幣小鈔", dm: -600, dh: 0, dv: 8, dp: 5, dg: 1, r: "準備萬全！你安心通過安檢登機。" },
+          { l: "機場臨時補買高額旅遊不便險與網卡", dm: -1500, dh: 0, dv: 4, dp: 0, dg: 0, r: "雖然多花一點錢，但落地就能聯繫家人。" },
+          { l: "心急直接衝登機門，打算落地再想辦法", dm: 0, dh: -2, dv: -8, dp: -6, dg: 0, r: "沒有提前列印備份文件，入境時恐遇審查延誤。" }
+        ]
+      },
+      // ---- 印度 (T02–T35，共 34 景) ----
+      {
+        id: "T02", country: "印度", region: "旁遮普", name: "阿姆利則瓦加邊境", cat: "human", x: 256, y: 186,
+        textbook: "地緣政治與印巴分治",
+        desc: "黃昏降旗典禮現場人潮沸騰，士兵高踢正步隔著鐵門對峙，邊檢對護照與行李標記查驗嚴格。",
+        insight: "1947 年印巴分治留下的邊境傷痕，至今仍透過每日降旗儀式展現雙方的民族情感與戒備。",
+        choices: [
+          { l: "遵守動線排隊，關閉閃光燈安靜觀禮", dm: -200, dh: -2, dv: 4, dp: 2, dg: 2, r: "你近距離感受了歷史張力與邊境秩序。" },
+          { l: "向當地學者請教旁遮普分治與水源問題", dm: -300, dh: 0, dv: 3, dp: 0, dg: 2, r: "獲得珍貴的一手歷史脈絡。" },
+          { l: "擅闖管制線搶拍鐵門正面特寫", dm: -1800, dh: -6, dv: -4, dp: -14, dg: 0, r: "立刻被哨兵喝斥罰款並要求刪照！" }
+        ]
+      },
+      {
+        id: "T03", country: "印度", region: "德里", name: "月光市集夜間巷弄", cat: "scam", x: 325, y: 245,
+        textbook: "舊城高密度聚落",
+        desc: "入夜後舊德里電線盤結、人力車穿梭，一位熱心路人說主幹道封閉，示意你跟著他走進無燈窄巷。",
+        insight: "南亞舊城巷弄夜間照明不足且易迷路，遇「前方封路／節慶關閉」話術應向官方警亭或店家查證。",
+        miniGame: { q: "路人聲稱「火車站今晚封閉，跟我去旅行社改票」，最安全的做法是？", good: "自行查地圖並向車站官方窗口核實", bad: "信任熱心路人並搭上他的嘟嘟車" },
+        choices: [
+          { l: "謝絕並沿亮燈主街回地鐵站", dm: -150, dh: -2, dv: 8, dp: 0, dg: 1, r: "順利避開可能的高價包車與圍堵風險。" },
+          { l: "原地叫官方預付費 APP 嘟嘟車離開", dm: -450, dh: 0, dv: 6, dp: 0, dg: 0, r: "透明跳錶價格讓人安心。" },
+          { l: "跟著路人抄近路穿過暗巷", dm: -5500, dh: -10, dv: -12, dp: -4, dg: 0, r: "被帶往黑心旅行社，遭到包圍強迫購票！" }
+        ]
+      },
+      {
+        id: "T04", country: "印度", region: "德里", name: "新德里中央區", cat: "econ", x: 335, y: 255,
+        textbook: "印度首都與交通樞紐",
+        desc: "宏偉的殖民軸線與擁擠的鐵路總站交會，這裡是全國航空、鐵路與外事單位的心臟地帶。",
+        insight: "新德里為英國殖民規劃的行政中心，與北側舊德里有機街廓形成鮮明的空間對比。",
+        choices: [
+          { l: "搭乘德里地鐵並規劃後續鐵路長途票", dm: -800, dh: -2, dv: 4, dp: 2, dg: 1, r: "空調地鐵避開塞車，效率極高。" },
+          { l: "參觀印度門並記錄駐印度代表處位置", dm: -300, dh: 0, dv: 6, dp: 4, dg: 1, r: "記熟緊急求助動線讓你更踏實。" },
+          { l: "無防備在火車站外向黃牛買急票", dm: -4800, dh: -4, dv: -8, dp: -5, dg: 0, r: "買到無效候補假票，行程差點卡死。" }
+        ]
+      },
+      {
+        id: "T05", country: "印度", region: "德里", name: "康諾特廣場補給站", cat: "econ", x: 344, y: 263,
+        textbook: "都市商業與衛生挑戰",
+        desc: "環狀迴廊聚集連鎖餐廳、藥局與外幣兌換行，但街角流動公廁與街友問題依舊顯眼。",
+        insight: "現代商場與非正式攤販並存是南亞大都會典型景觀，建議在大型商場解決衛生與飲水補給。",
+        choices: [
+          { l: "於大型連鎖餐廳用餐並補足瓶裝水與廁紙", dm: -950, dh: 6, dv: 4, dp: 0, dg: 0, r: "乾淨飲食與冷氣休息讓你精神大振。" },
+          { l: "在銀行官方窗口兌換小額盧比", dm: -350, dh: 0, dv: 6, dp: 0, dg: 1, r: "確認每張鈔票完整無破損。" },
+          { l: "圖省錢在街邊無蓋水桶接冰塊飲料", dm: -100, dh: -16, dv: -6, dp: 0, dg: 0, r: "當天晚上立刻嚴重上吐下瀉！" }
+        ]
+      },
+      {
+        id: "T06", country: "印度", region: "拉賈斯坦", name: "齋浦爾粉紅之城", cat: "scam", x: 292, y: 298,
+        textbook: "拉賈斯坦觀光與寶石貿易",
+        desc: "風之宮殿倒映在喧鬧街頭，司機熱情提議免費載你去「親戚的寶石批發廠」只要順路拍張照。",
+        insight: "北印金三角最常見「低價車資＋免費景點」誘導進入寶石／地毯回扣店，甚至鼓吹跨國轉賣暴利騙局。",
+        miniGame: { q: "司機說「幫我進寶石廠簽到拿油票，還可批發回台灣賺三倍」，該怎麼辦？", good: "禮貌婉拒並堅持照原定景點下車", bad: "覺得賺到免費車資，進去聽說明" },
+        choices: [
+          { l: "嚴詞拒絕推銷行程，只付跳錶車費", dm: -450, dh: -2, dv: 8, dp: 0, dg: 1, r: "守住荷包，自在欣賞琥珀堡與天文台。" },
+          { l: "參觀官方博物館並記錄粉紅砂岩建築", dm: -600, dh: 0, dv: 2, dp: 0, dg: 2, r: "看見拉賈斯坦乾燥氣候下的遮陽工藝。" },
+          { l: "刷卡購買號稱可免稅高價轉售的寶石", dm: -14000, dh: -4, dv: -14, dp: 0, dg: 0, r: "回國鑑定竟是人工染色玻璃，血本無歸！" }
+        ]
+      },
+      {
+        id: "T07", country: "印度", region: "北方邦", name: "阿格拉泰姬瑪哈陵", cat: "human", x: 358, y: 286,
+        textbook: "蒙兀兒遺產與酸雨危機",
+        desc: "白色大理石圓頂在晨霧中發光，仔細一看牆面已出現淡黃漬痕，周邊還有無數搶拉合照的攝影師。",
+        insight: "泰姬瑪哈陵是伊斯蘭蒙兀兒藝術巔峰，近年因德里—亞穆納工業廢氣導致酸雨腐蝕，當局限制周邊燃油車通行。",
+        choices: [
+          { l: "預約清晨官方票券並搭電動接駁車", dm: -1200, dh: 2, dv: 4, dp: 2, dg: 2, r: "完美避開人潮，見證蒙兀兒對稱美學。" },
+          { l: "參加志工解說了解大理石黃化與空污", dm: -500, dh: 0, dv: 2, dp: 0, dg: 2, r: "把酸雨課本案例記在腦海。" },
+          { l: "接受無照攝影師跟拍且沒事先談好總價", dm: -4200, dh: -2, dv: -6, dp: 0, dg: 0, r: "拍完被索取天價洗照費，爭執耗盡心力。" }
+        ]
+      },
+      {
+        id: "T08", country: "印度", region: "德里", name: "帕哈甘吉換匯街", cat: "scam", x: 318, y: 262,
+        textbook: "非正式外匯與背包客經濟",
+        desc: "巷口招牌寫著遠超銀行牌價的匯率，男子邊跟你聊台灣邊快速數著一疊舊鈔，手法眼花撩亂。",
+        insight: "黑市換匯常見「抽走大鈔／混入作廢舊幣」手法，務必於銀行或授權換匯所當面逐張清點完成。",
+        choices: [
+          { l: "直接去官方授權 ATM 或銀行領取現金", dm: -250, dh: 0, dv: 8, dp: 0, dg: 1, r: "匯率公道且絕無假鈔風險。" },
+          { l: "要求先拿到新鈔並雙重清點後才交美金", dm: -300, dh: 0, dv: 6, dp: 0, dg: 0, r: "對方見你熟門熟路立刻不敢耍花招。" },
+          { l: "急著換錢相信對方數完的鈔票直接塞包", dm: -7500, dh: -4, dv: -12, dp: 0, dg: 0, r: "回旅館發現少了一半且混入廢止舊版鈔！" }
+        ]
+      },
+      {
+        id: "T09", country: "印度", region: "北方邦", name: "瓦拉納西恆河河壇", cat: "human", x: 455, y: 316,
+        textbook: "印度教生死空間與水污染",
+        desc: "晨曦中恆河水面漂浮著萬壽菊與油燈，旁邊卻是排污管線與火葬場濃煙，信徒仍在水中虔誠漱口。",
+        insight: "恆河在印度教具神聖洗罪意義，卻同時承受沿岸高密度人口生活與工業廢水排放，水媒疾病風險極高。",
+        choices: [
+          { l: "搭船遠觀晨祭與夜祭，不碰生水也不下水", dm: -900, dh: 0, dv: 4, dp: 0, dg: 2, r: "既體驗宗教震撼又守住腸胃安全。" },
+          { l: "訪問環保團體記錄恆河淨化計畫進度", dm: -400, dh: -2, dv: 2, dp: 0, dg: 2, r: "深刻理解信仰潔淨與環境污染的衝突。" },
+          { l: "入鄉隨俗直接捧恆河水啜飲祈福", dm: 0, dh: -22, dv: -6, dp: 0, dg: 0, deathTag: "accident", r: "嚴重細菌性腸胃炎高燒不退，差點脫水休克！" }
+        ]
+      },
+      {
+        id: "T10", country: "印度", region: "比哈爾", name: "菩提伽耶正覺塔", cat: "human", x: 524, y: 332,
+        textbook: "佛教起源與朝聖經濟",
+        desc: "菩提樹下來自斯里蘭卡、泰國與台灣的朝聖團齊聚誦經，寺外化緣孩童則緊緊拉著遊客衣袖。",
+        insight: "佛教雖發源於印度北部，但今日印度信仰比例不足 1%；菩提伽耶成為全球佛教朝聖與跨國寺院聚落。",
+        choices: [
+          { l: "靜坐聆聽各國僧團共修並捐獻官方寺院", dm: -500, dh: 6, dv: 2, dp: 0, dg: 2, r: "內心平靜，體力與精神小幅恢復。" },
+          { l: "記錄各國佛塔建築差異作為地理筆記", dm: -200, dh: 2, dv: 0, dp: 0, dg: 2, r: "完整對照南傳與藏傳空間設計。" },
+          { l: "隨意發放現金給街頭包圍的討錢孩童", dm: -2500, dh: -4, dv: -6, dp: 0, dg: 0, r: "瞬間被數十人團團圍住拉扯背包！" }
+        ]
+      },
+      {
+        id: "T11", country: "印度", region: "北方邦", name: "盧克瑙歷史宮殿", cat: "human", x: 405, y: 298,
+        textbook: "伊斯蘭文化遺產",
+        desc: "精巧的迷宮拱門與溫文儒雅的禮俗令旅人放慢腳步，當地長輩主動邀請進茶屋暢談印度歷史。",
+        insight: "盧克瑙是北印烏爾都語與伊斯蘭宮廷文化的代表城市，呈現與印度教聖城截然不同的城市韻味。",
+        choices: [
+          { l: "聘請館方認證導覽員探索迷宮宮殿", dm: -700, dh: 2, dv: 2, dp: 0, dg: 2, r: "驚嘆古代無柱大廳的力學奇蹟。" },
+          { l: "與長輩喝香料茶聊在地禮儀與飲食文化", dm: -250, dh: 4, dv: -4, dp: 0, dg: 2, r: "難忘的人情味與跨文化交流。" },
+          { l: "未確認衛生條件大啖路邊生冷乳酪甜品", dm: -300, dh: -12, dv: -4, dp: 0, dg: 0, r: "胃部翻江倒海，被迫多休息一天。" }
+        ]
+      },
+      {
+        id: "T12", country: "印度", region: "拉達克", name: "拉達克列城高地", cat: "danger", x: 356, y: 112,
+        textbook: "高海拔垂直氣候與高山症",
+        desc: "海拔 3,500 公尺的荒漠山谷晴空如洗，但你一落地就感到太陽穴抽痛、嘴唇發乾且喘氣急促。",
+        insight: "高山症預防核心是「慢上升、多補水、忌劇烈運動」；若出現咳血痰或步態不穩，唯一救命法是立即下降海拔！",
+        miniGame: { q: "同行者夜間嚴重嘔吐、胡言亂語且走路不穩（疑似高山腦水腫），唯一正確處理是？", good: "立即連夜下降海拔並尋求氧氣醫療", bad: "吃止痛藥在帳篷多睡一晚適應" },
+        choices: [
+          { l: "嚴格靜養適應 48 小時並大量補充溫水", dm: -1500, dh: 4, dv: 6, dp: 0, dg: 2, r: "身體成功適應稀薄空氣，迎來絕美星空。" },
+          { l: "租借醫用氧氣瓶並緩慢走訪寺院", dm: -2800, dh: 2, dv: 4, dp: 0, dg: 1, r: "安全第一，順利完成高海拔適應。" },
+          { l: "忽略頭痛立刻衝上 5,300 公尺山口拍照", dm: -1000, dh: -28, dv: -10, dp: 0, dg: 0, deathTag: "altitude", r: "爆發嚴重高山肺水腫昏迷，緊急後送！" }
+        ]
+      },
+      {
+        id: "T13", country: "印度", region: "拉達克", name: "班公錯高鹽湖", cat: "nature", x: 392, y: 118,
+        textbook: "內流鹽湖與敏感邊界",
+        desc: "橫跨中印實控線的湛藍鹽湖倒映雪山，寒風刺骨，檢查哨要求出示「內線許可證（ILP）」。",
+        insight: "班公錯屬青藏高原冰川內流湖，因無出海口蒸發旺盛成為鹽湖，並位於中印邊境高敏感區域。",
+        choices: [
+          { l: "預先辦妥內線許可證，於指定觀景區停留", dm: -1400, dh: -4, dv: 4, dp: 4, dg: 2, r: "完美拍下漸層湖色，平安通過哨口。" },
+          { l: "做好保暖僅於湖畔短暫停留後返程低地", dm: -600, dh: -2, dv: 2, dp: 0, dg: 1, r: "避免失溫與高山症惡化。" },
+          { l: "無許可證硬闖或操作空拍機飛向邊界", dm: -6500, dh: -8, dv: -6, dp: -28, dg: 0, deathTag: "border", r: "觸犯國安管制，遭軍方扣留調查並罰款！" }
+        ]
+      },
+      {
+        id: "T14", country: "印度", region: "拉賈斯坦", name: "焦特布爾藍城工坊", cat: "human", x: 256, y: 318,
+        textbook: "乾燥聚落與婦女經濟",
+        desc: "石灰藍牆反射酷熱日照，巷內有由當地婦女自治經營的紡織與天然染布合作社。",
+        insight: "拉賈斯坦建築漆成藍色有散熱與防蚊功能；支持公平貿易合作社能直接改善偏鄉婦女經濟獨立性。",
+        choices: [
+          { l: "參訪婦女協力社並購買手工染布紀念品", dm: -1200, dh: 2, dv: -2, dp: 0, dg: 2, r: "收穫溫暖的故事與獨特手作。" },
+          { l: "登梅蘭加爾堡記錄乾燥區水窖系統", dm: -700, dh: -2, dv: 2, dp: 0, dg: 2, r: "讚嘆古代沙漠聚落的集水智慧。" },
+          { l: "輕信巷口男子低價私賣藏紅花禮盒", dm: -3800, dh: 0, dv: -8, dp: 0, dg: 0, r: "打開竟全是染色的玉米鬚！" }
+        ]
+      },
+      {
+        id: "T15", country: "印度", region: "拉賈斯坦", name: "賈沙梅爾塔爾沙漠", cat: "danger", x: 204, y: 306,
+        textbook: "副熱帶高壓與極端熱浪",
+        desc: "黃砂城堡在烈日下灼燙，地表氣溫飆破 45°C，沙塵暴正從西北地平線席捲而來。",
+        insight: "塔爾沙漠受副熱帶高壓與山脈背風效應影響雨量稀少，熱季正午沙漠極易導致致命熱衰竭。",
+        choices: [
+          { l: "清晨與傍晚活動，正午留宿石造旅宿補水", dm: -1400, dh: 2, dv: 4, dp: 0, dg: 2, r: "避開致命日照，享受到浩瀚沙漠銀河。" },
+          { l: "選擇有通訊與領隊備援的正規沙漠營隊", dm: -2200, dh: -2, dv: 4, dp: 0, dg: 1, r: "沙塵來襲時及時躲入石屋。" },
+          { l: "為省住宿費在正午背大背包獨自走入沙丘", dm: 0, dh: -30, dv: -8, dp: 0, dg: 0, deathTag: "heat", r: "嚴重中暑熱衰竭昏迷在沙坡上！" }
+        ]
+      },
+      {
+        id: "T16", country: "印度", region: "拉賈斯坦", name: "烏代浦爾湖畔商區", cat: "scam", x: 274, y: 356,
+        textbook: "人工湖生態與觀光詐欺",
+        desc: "白色宮殿倒映在皮丘拉湖面，一位身穿體面西裝的「藝廊經理」邀你進屋喝免費茶欣賞細密畫。",
+        insight: "高單價觀光區常以「免費品茶、學生畫展義賣」進行心理壓力行銷，切勿輕易透露預算或刷大額外幣。",
+        choices: [
+          { l: "只在外廊欣賞並明確表示無購物預算", dm: -400, dh: 2, dv: 6, dp: 0, dg: 1, r: "優雅全身而退，自在欣賞湖光山色。" },
+          { l: "了解當地人工蓄水湖調節乾燥季的原理", dm: -200, dh: 2, dv: 0, dp: 0, dg: 2, r: "理解拉賈斯坦水資源管理巧思。" },
+          { l: "誤信可保值高價購入來路不明古董畫", dm: -9500, dh: 0, dv: -10, dp: 0, dg: 0, r: "實為工廠批量印刷品，荷包大失血。" }
+        ]
+      },
+      {
+        id: "T17", country: "印度", region: "北方邦", name: "亞穆納河污染段", cat: "nature", x: 350, y: 272,
+        textbook: "都市廢水與河川優養化",
+        desc: "灰白色的工業泡沫厚厚覆蓋河面，刺鼻氣味撲鼻，岸邊卻仍有居民洗滌衣物與澆灌蔬菜。",
+        insight: "清潔劑磷化物與未處理工業廢水導致亞穆納河嚴重優養化與泡沫化，是北印最嚴峻的環境課題。",
+        choices: [
+          { l: "戴上口罩記錄污染源並遠離水邊泡沫", dm: -300, dh: 0, dv: 4, dp: 0, dg: 2, r: "拍下極具衝擊力的環境地理紀實。" },
+          { l: "繞道至淨水處理廠了解生態復育計畫", dm: -450, dh: 0, dv: 2, dp: 0, dg: 2, r: "完整比較污染成因與改善困境。" },
+          { l: "不戴口罩停留河岸且購買生吃蔬果", dm: -200, dh: -14, dv: -4, dp: 0, dg: 0, r: "吸入刺鼻氣體並鬧肚子。" }
+        ]
+      },
+      {
+        id: "T18", country: "印度", region: "喜馬拉雅", name: "馬納利高山山道", cat: "danger", x: 342, y: 170,
+        textbook: "高山落石與交通風險",
+        desc: "狹窄無護欄的山路緊貼懸崖，剛下完雨土質鬆動，客運司機卻不斷在盲彎鳴笛超車。",
+        insight: "喜馬拉雅造山帶地質年輕破碎，雨季與融雪期崩塌落石頻發，山區夜車為印度主要外國旅客死傷原因之一。",
+        choices: [
+          { l: "堅持改搭日間正規大巴並避開雨後路段", dm: -1600, dh: -2, dv: 8, dp: 0, dg: 1, r: "雖然多等半天，但平安穿過險峻峽谷。" },
+          { l: "先查看氣象與道路通阻通報再決定出發", dm: -300, dh: 2, dv: 4, dp: 0, dg: 2, r: "完美掌握山地交通防災原則。" },
+          { l: "硬搭超載拼裝吉普車摸黑趕山路", dm: -500, dh: -24, dv: -10, dp: 0, dg: 0, deathTag: "accident", r: "車輛在泥濘彎道打滑擦撞岩壁，驚險重傷！" }
+        ]
+      },
+      {
+        id: "T19", country: "印度", region: "旁遮普", name: "旁遮普灌溉麥田", cat: "econ", x: 282, y: 204,
+        textbook: "綠色革命與環境反噬",
+        desc: "一望無際的小麥田靠著管井日夜抽水，農民無奈展示越來越深的抽水深度與泛白的鹽鹼土層。",
+        insight: "1960 年代綠色革命雖解除印度糧荒，但高耗水作物導致地下水位驟降、土壤鹽鹼化及秋季焚燒稻草霾害。",
+        choices: [
+          { l: "訪談老農記錄管井抽水成本與轉作困境", dm: -250, dh: 0, dv: 2, dp: 0, dg: 2, r: "寫下課本外的真實農業反思。" },
+          { l: "支持在地友善農市集購買有機雜糧", dm: -700, dh: 4, dv: 0, dp: 0, dg: 1, r: "健康補給也支持環境轉型。" },
+          { l: "在強烈焚燒稻草濃煙中無防護騎車穿越", dm: -200, dh: -14, dv: -4, dp: 0, dg: 0, r: "PM2.5 嗆得雙眼通紅、劇烈咳嗽！" }
+        ]
+      },
+      {
+        id: "T20", country: "印度", region: "東北山區", name: "乞拉朋吉迎風坡", cat: "nature", x: 690, y: 312,
+        textbook: "地形雨與全球最多雨區",
+        desc: "厚重雲霧如瀑布傾瀉，孟加拉灣暖濕氣流撞上卡西丘陵，這座山城年雨量突破一萬一千毫米。",
+        insight: "乞拉朋吉與毛辛拉姆位於西南季風迎風面，強烈地形抬升造就世界級年雨量，居民甚至編織活樹根橋跨溪。",
+        choices: [
+          { l: "穿妥雨衣與防滑鞋探訪百年活樹根橋", dm: -1100, dh: -4, dv: 4, dp: 0, dg: 3, r: "驚嘆生態適應智慧，地理印記暴增！" },
+          { l: "留在乾爽觀景屋記錄地形雨成因", dm: -400, dh: 2, dv: 2, dp: 0, dg: 2, r: "輕鬆掌握迎風雨坡機制。" },
+          { l: "暴雨中硬闖暴漲溪谷拍瀑布合照", dm: -300, dh: -22, dv: -8, dp: 0, dg: 0, deathTag: "flood", r: "山洪暴發瞬間沖走裝備，全身擦傷脫險！" }
+        ]
+      },
+      {
+        id: "T21", country: "印度", region: "喜馬拉雅", name: "西姆拉殖民山城", cat: "human", x: 332, y: 196,
+        textbook: "英屬避暑山城與垂直聚落",
+        desc: "窄軌高山鐵道穿梭松林與歐式紅屋頂之間，夏季避暑人潮擠滿步道，階梯起伏讓長輩與行李吃盡苦頭。",
+        insight: "英屬印度時期為避開平原酷熱而興建西姆拉等山城（Hill Stations），形成獨具特色的山地垂直景觀。",
+        choices: [
+          { l: "預訂慢速觀光小火車並減輕隨身行李", dm: -1300, dh: 4, dv: 2, dp: 0, dg: 2, r: "涼爽山風舒緩疲憊，體力回升。" },
+          { l: "觀察山坡聚落的階梯式排水與防滑設施", dm: -300, dh: 0, dv: 2, dp: 0, dg: 1, r: "紮實記錄山城空間調適。" },
+          { l: "貪快搬運大件行李狂爬陡坡階梯", dm: -100, dh: -14, dv: -4, dp: 0, dg: 0, r: "體力透支又扭傷腳踝。" }
+        ]
+      },
+      {
+        id: "T22", country: "印度", region: "西岸", name: "孟買維多利亞車站", cat: "econ", x: 270, y: 468,
+        textbook: "金融中心與殖民港口",
+        desc: "哥德式巨型車站每分鐘吞吐萬名通勤族，旁邊的摩天大樓與海濱大道展現印度最大商業都心氣勢。",
+        insight: "孟買依托天然良港與英國棉花貿易崛起，今日同時是金融首都、寶萊塢基地與 Dabbawala 物流奇蹟現場。",
+        choices: [
+          { l: "參訪 Dabbawala 便當配送網絡分揀點", dm: -600, dh: -2, dv: 2, dp: 0, dg: 2, r: "親眼見證零失誤的人工編碼奇蹟！" },
+          { l: "改搭冷氣快捷地鐵與認證黃黑計程車", dm: -900, dh: 2, dv: 6, dp: 0, dg: 1, r: "有效隔絕人潮混亂與扒竊。" },
+          { l: "夜間背著貴重相機獨自徘徊偏僻碼頭", dm: -5800, dh: -10, dv: -12, dp: 0, dg: 0, r: "遇機車飛車搶劫扯傷手臂！" }
+        ]
+      },
+      {
+        id: "T23", country: "印度", region: "西岸", name: "孟買達拉維社區", cat: "human", x: 278, y: 478,
+        textbook: "城鄉移民與非正式經濟",
+        desc: "狹小巷道內其實隱藏著驚人的皮件、回收與陶器作坊，居民每天都在創造可觀的地下產值。",
+        insight: "達拉維不僅是貧民窟，更展現南亞高密度移民社區的韌性與資源回收產業鏈；尊重隱私是參訪底線。",
+        choices: [
+          { l: "參加在地社區組織合法的尊重型導覽", dm: -1100, dh: 0, dv: 4, dp: 0, dg: 2, r: "打破刻板印象，聽見職人真實故事。" },
+          { l: "購買當地手工皮件支持微型工坊", dm: -850, dh: 0, dv: 0, dp: 0, dg: 1, r: "直接回饋在地社區經濟。" },
+          { l: "未獲允許衝進民宅狂拍臉部特寫", dm: -1200, dh: -8, dv: -8, dp: -4, dg: 0, r: "引發居民強烈反感與驅離！" }
+        ]
+      },
+      {
+        id: "T24", country: "印度", region: "西岸", name: "孟買通勤掛門火車", cat: "danger", x: 266, y: 488,
+        textbook: "都市運輸超載危機",
+        desc: "尖峰時段車門敞開、大批通勤族吊掛車外疾馳，旁邊青年舉起手機喊著「快來拍一張酷照片！」",
+        insight: "孟買郊區鐵路日載逾七百萬人，吊掛車門與越軌橫跨每年造成大量死亡事故，切勿為了打卡效仿。",
+        choices: [
+          { l: "寧願等下一班女性／頭等冷氣車廂", dm: -450, dh: 2, dv: 8, dp: 0, dg: 1, r: "安全抵達，避開致命擁擠。" },
+          { l: "錯開尖峰時段改搭 Uber 或巴士", dm: -800, dh: 2, dv: 4, dp: 0, dg: 0, r: "平穩又舒適的移動選擇。" },
+          { l: "學網紅探出高速車門外單手自拍", dm: -500, dh: -26, dv: -12, dp: 0, dg: 0, deathTag: "accident", r: "險些撞上月台鐵柱重摔下車！" }
+        ]
+      },
+      {
+        id: "T25", country: "印度", region: "西岸", name: "果阿邦棕櫚海灘", cat: "scam", x: 298, y: 536,
+        textbook: "葡萄牙殖民遺緒與海岸危機",
+        desc: "潔白教堂與狂歡海灘充滿異國情調，夜裡卻傳來陌生人兜售低價烈酒，白天海邊插著紅旗警告離岸流。",
+        insight: "果阿具葡萄牙殖民歷史色彩，也是歐美度假勝地，但假酒中毒、派對毒品與夏季強勁離岸流風險極高。",
+        miniGame: { q: "游泳時突遇離岸流把你快速往外海拉，唯一正確自救姿勢是？", good: "保持冷靜，平行海岸線橫向游出窄流區", bad: "拼命直線逆著水流往沙灘游回去" },
+        choices: [
+          { l: "白天只在救生員旗幟區內活動、不碰陌生酒", dm: -900, dh: 4, dv: 8, dp: 0, dg: 1, r: "悠閒享受葡式建築與安全日落。" },
+          { l: "造訪舊果阿世界遺產教堂區記錄歷史", dm: -500, dh: 2, dv: 2, dp: 0, dg: 2, r: "感受不同於英屬印度的殖民紋理。" },
+          { l: "夜間喝下路邊廉價不明烈酒又下海夜泳", dm: -3500, dh: -28, dv: -14, dp: -4, dg: 0, deathTag: "accident", r: "酒精加上離岸流差點奪命！" }
+        ]
+      },
+      {
+        id: "T26", country: "印度", region: "德干高原", name: "德干高原黑土棉區", cat: "econ", x: 358, y: 452,
+        textbook: "玄武岩高原與棉花經濟",
+        desc: "深暗的玄武岩風化黑土適合栽種棉花，但缺少灌溉設施的小農正憂心今年西南季風遲遲未來。",
+        insight: "德干高原位於西高止山背風側屬雨影乾燥區，火山熔岩黑土具極佳保水性，成為印度重要棉花產區。",
+        choices: [
+          { l: "訪談農業合作社了解季風波動與棉價風險", dm: -300, dh: 0, dv: 2, dp: 0, dg: 2, r: "透徹理解氣候風險如何牽動農民生計。" },
+          { l: "記錄黑土層剖面與雨影區乾燥景觀", dm: -200, dh: -2, dv: 2, dp: 0, dg: 2, r: "完美印證高原形成與地形雨差異。" },
+          { l: "未補充水分正午穿越空曠棉田拍照", dm: 0, dh: -14, dv: -4, dp: 0, dg: 0, deathTag: "heat", r: "烈日曝曬造成嚴重脫水頭暈。" }
+        ]
+      },
+      {
+        id: "T27", country: "印度", region: "西高止山", name: "西高止山盤山路", cat: "danger", x: 312, y: 506,
+        textbook: "迎風坡豪雨與生物多樣性",
+        desc: "厚實雨幕籠罩翠綠山崖，土石泥流隨時可能滑落道路，霧氣讓能見度降到不足十公尺。",
+        insight: "西高止山攔截阿拉伯海濕氣造成龐大地形雨，同時為全球生物多樣性熱點，雨季須嚴防土石流。",
+        choices: [
+          { l: "雨勢過大時果斷在山腰鎮留宿待晴", dm: -1100, dh: 4, dv: 6, dp: 0, dg: 1, r: "隔天雨停順利通過，安全第一！" },
+          { l: "穿著高防滑裝備觀察迎風面雲霧林生態", dm: -600, dh: -2, dv: 2, dp: 0, dg: 2, r: "收穫罕見的季風雲霧林觀察紀錄。" },
+          { l: "無視警告牌強行騎租來機車衝過積水土流", dm: -1800, dh: -22, dv: -8, dp: 0, dg: 0, deathTag: "flood", r: "連人帶車遭泥水滑坡推倒受傷！" }
+        ]
+      },
+      {
+        id: "T28", country: "印度", region: "沿海", name: "芒格洛爾商港", cat: "econ", x: 318, y: 562,
+        textbook: "印度洋海運與香料出口",
+        desc: "貨輪與傳統漁船並列港灣，空氣中混雜魚乾、咖啡豆與肉桂香氣，這裡是西岸重要海上門戶。",
+        insight: "阿拉伯海沿岸良港自古串聯印度洋季風貿易網，現今兼負漁業、香料與能源進出口機能。",
+        choices: [
+          { l: "確認正規客輪班次與天候浪高預報", dm: -700, dh: 0, dv: 6, dp: 2, dg: 1, r: "清楚掌握海上交通與轉乘規定。" },
+          { l: "在乾淨咖啡館紀錄印度南岸海運史", dm: -450, dh: 4, dv: 0, dp: 0, dg: 2, r: "休息充電並收穫滿滿地理收穫。" },
+          { l: "無救生衣搭乘超載私人漁船出海看海豚", dm: -1500, dh: -18, dv: -8, dp: 0, dg: 0, deathTag: "accident", r: "突遇湧浪險些翻船，驚魂未定！" }
+        ]
+      },
+      {
+        id: "T29", country: "印度", region: "德干高原", name: "亨比巨石遺址", cat: "nature", x: 356, y: 534,
+        textbook: "花崗岩圓石地形與古帝國",
+        desc: "無數巨大圓滾滾的花崗岩塊堆疊如異星世界，古廟石柱藏身香蕉園與河谷之間，烈日直射岩面。",
+        insight: "亨比呈現經典的球狀風化花崗岩地形，曾是南印強大維查耶那伽羅帝國首都遺址。",
+        choices: [
+          { l: "戴帽備水清晨健行考察球狀風化岩層", dm: -600, dh: -2, dv: 2, dp: 0, dg: 2, r: "驚人地景與世界遺產完美結合。" },
+          { l: "租用當地認證單車緩慢穿梭香蕉園", dm: -500, dh: 2, dv: 2, dp: 0, dg: 1, r: "輕鬆愜意的探索步調。" },
+          { l: "正午赤腳爬上燙手巨石自拍失足", dm: -800, dh: -16, dv: -6, dp: 0, dg: 0, r: "燙傷又擦傷，緊急找診所包紮。" }
+        ]
+      },
+      {
+        id: "T30", country: "印度", region: "三角洲", name: "加爾各答豪拉大橋", cat: "human", x: 582, y: 386,
+        textbook: "英屬舊都與東印門戶",
+        desc: "百年鋼鐵大橋下花市與茶館熱鬧非凡，黃色復古老爺計程車與知識分子辯論構成迷人畫面。",
+        insight: "加爾各答曾是英屬印度首都，保留豐富人文書店與茶館文化，同時位於恆河三角洲西側樞紐。",
+        choices: [
+          { l: "走進百年咖啡館與在地學者聊聊孟加拉文學", dm: -450, dh: 4, dv: 0, dp: 0, dg: 2, r: "收穫厚實的人文感動與茶館智慧。" },
+          { l: "參觀特蕾莎修女之家並遵守安靜規範", dm: -400, dh: 2, dv: 2, dp: 0, dg: 2, r: "學會尊重公益機構而非獵奇拍照。" },
+          { l: "搭未談價老爺車被繞遠路坐地起價", dm: -2800, dh: -2, dv: -8, dp: 0, dg: 0, r: "下車時被迫多付數倍車資。" }
+        ]
+      },
+      {
+        id: "T31", country: "印度", region: "沿海", name: "清奈科羅曼德海岸", cat: "econ", x: 424, y: 572,
+        textbook: "冬雨夏乾與汽車外銷港",
+        desc: "南印東岸與西岸不同，東北季風帶來秋末強降雨；港口滿載外銷汽車與軟體科技人才。",
+        insight: "清奈受東北季風迎風效應影響，最大雨期反而落在 10–12 月，與印度西岸截然相反。",
+        choices: [
+          { l: "記錄清奈與孟買降雨季節顛倒的原因", dm: -300, dh: 2, dv: 2, dp: 0, dg: 2, r: "完美破解大考最愛考的氣候陷阱！" },
+          { l: "規劃港口轉乘斯里蘭卡或安達曼航班", dm: -600, dh: 0, dv: 4, dp: 2, dg: 1, r: "順利銜接跨國交通樞紐。" },
+          { l: "颱風外圍大浪仍堅持走到防波堤前端", dm: -100, dh: -18, dv: -8, dp: 0, dg: 0, deathTag: "flood", r: "突如其來的瘋狗浪差點將你捲入海！" }
+        ]
+      },
+      {
+        id: "T32", country: "印度", region: "德干高原", name: "邦加羅爾科技園區", cat: "econ", x: 372, y: 575,
+        textbook: "BPO 外包與印度矽谷",
+        desc: "海拔 900 公尺氣候宜人，滿街國際科技總部招牌與 24 小時英語客服大樓，塞車卻異常嚴重。",
+        insight: "邦加羅爾依托英語人才、理工大學與時差優勢成為「世界辦公室」，是印度 IT 與 BPO 外包核心。",
+        choices: [
+          { l: "參訪創新園區認識全球軟體產業鏈分工", dm: -700, dh: 2, dv: 2, dp: 0, dg: 2, r: "清楚理解台灣硬體與印度軟體的互補。" },
+          { l: "在涼爽高原花園咖啡店整理旅遊帳目", dm: -500, dh: 6, dv: 4, dp: 0, dg: 1, r: "完美恢復體力並盤點防詐警覺。" },
+          { l: "誤接偽造高薪遠端科技兼職刷單邀約", dm: -6200, dh: -2, dv: -10, dp: 0, dg: 0, r: "保證金一轉出對方立刻封鎖失聯！" }
+        ]
+      },
+      {
+        id: "T33", country: "印度", region: "德干高原", name: "海德拉巴珍珠舊城", cat: "human", x: 392, y: 496,
+        textbook: "宗教並存與數位新城",
+        desc: "四塔拱門周邊飄散著濃郁燉飯香料味，西側卻是閃亮的科技園區，舊城與未來並存一市。",
+        insight: "海德拉巴同時具備伊斯蘭建築傳統與印度第二大科技中心地位，呈現南亞發展的多層次樣貌。",
+        choices: [
+          { l: "在口碑老店品嚐香料燉飯與觀察舊城分工", dm: -650, dh: 4, dv: 0, dp: 0, dg: 2, r: "味蕾驚艷且肚皮安然無恙。" },
+          { l: "記錄科技新城與老城生活步調差異", dm: -250, dh: 0, dv: 2, dp: 0, dg: 2, r: "加深對南印都市轉型的理解。" },
+          { l: "貪便宜於暗巷購買號稱天然海水珍珠", dm: -4500, dh: 0, dv: -8, dp: 0, dg: 0, r: "遇熱竟然融化出塑膠異味！" }
+        ]
+      },
+      {
+        id: "T34", country: "印度", region: "西岸", name: "柯枝香料貿易港", cat: "human", x: 344, y: 634,
+        textbook: "高識字率與跨海漁網",
+        desc: "中國漁網在夕陽下起落，喀拉拉邦整潔的街道、高女性識字率與親切婦女合作社令人耳目一新。",
+        insight: "喀拉拉邦為印度教育與性別平權標竿之一，並保留猶太會堂、古老教堂與香料港的百年交會歷史。",
+        choices: [
+          { l: "造訪婦女經營的回水船屋與香料工坊", dm: -1100, dh: 6, dv: -2, dp: 0, dg: 2, r: "深刻感受到平權社會的溫暖與活力。" },
+          { l: "了解中國漁網力學與海港潮汐作業", dm: -400, dh: 2, dv: 2, dp: 0, dg: 2, r: "地理實察收穫滿滿。" },
+          { l: "誤上無照高價私船且遭臨時加收燃料費", dm: -3200, dh: -2, dv: -6, dp: 0, dg: 0, r: "僵持在潟湖中央被迫妥協付款。" }
+        ]
+      },
+      {
+        id: "T35", country: "印度", region: "沿海", name: "馬杜賴米納克希神廟", cat: "human", x: 392, y: 626,
+        textbook: "德拉威建築與服裝規範",
+        desc: "高聳五彩塔門布滿上萬尊神祇雕刻，入口處嚴格檢查衣著是否遮肩過膝並強制寄放手機相機。",
+        insight: "南印德拉威式神廟塔門（Gopuram）色彩絢麗，參訪宗教聖地必須嚴格尊重穿著與攝影禮儀。",
+        choices: [
+          { l: "依規穿著長袖長褲並將電子產品寄放官方櫃檯", dm: -350, dh: 2, dv: 4, dp: 2, dg: 2, r: "順利感受莊嚴震撼的印度教儀式。" },
+          { l: "於廟外廣場素描色彩鮮豔的塔門結構", dm: -150, dh: 2, dv: 0, dp: 0, dg: 2, r: "寫生留下最獨特的旅遊記憶。" },
+          { l: "偷藏手機進殿堂拍照與守衛爆發口角", dm: -1800, dh: -4, dv: -8, dp: -10, dg: 0, r: "遭當場請出並通報警方登記罰鍰！" }
+        ]
+      },
+      // ---- 尼泊爾 (T36–T45，共 10 景) ----
+      {
+        id: "T36", country: "尼泊爾", region: "加德滿都", name: "加德滿都塔美爾區", cat: "econ", x: 515, y: 222,
+        textbook: "山地內陸國與觀光門戶",
+        desc: "五彩經幡掛滿街頭，滿街戶外登山裝備店真假難辨，青年背包客正忙著搶購廉價山區嚮導配套。",
+        insight: "尼泊爾仰賴觀光與僑民匯款支撐經濟，塔美爾裝備多為仿品，高海拔保暖羽絨與靴具務必確認機能。",
+        choices: [
+          { l: "挑選有執照的認證登山社並核對撤離險", dm: -1800, dh: 2, dv: 8, dp: 4, dg: 1, r: "專業又安心，完美開啟喜馬拉雅之旅。" },
+          { l: "於本地銀行辦妥落地簽續費與紙本許可", dm: -900, dh: 0, dv: 4, dp: 6, dg: 1, r: "文件齊全零障礙。" },
+          { l: "圖超便宜跟黑牌仲介買無保險登高套裝", dm: -4500, dh: -8, dv: -12, dp: -6, dg: 0, r: "出發前才發現證件偽造且聯繫不上人！" }
+        ]
+      },
+      {
+        id: "T37", country: "尼泊爾", region: "南部平原", name: "奇旺國家公園", cat: "nature", x: 492, y: 244,
+        textbook: "沖積平原與生態保育",
+        desc: "離開高山進入濕熱平原叢林，獨角犀牛與孟加拉虎棲息在草叢間，黃昏蚊群大舉出動。",
+        insight: "尼泊爾南部德賴平原具熱帶莽原與濕地生態，為珍貴動物保育區，防蚊與保持野生距離缺一不可。",
+        choices: [
+          { l: "跟隨認證生態嚮導並噴妥長效防蚊液", dm: -1600, dh: 2, dv: 4, dp: 0, dg: 2, r: "幸運遠觀野生獨角犀牛，驚呼連連！" },
+          { l: "參與反盜獵保育簡報了解社區分潤機制", dm: -500, dh: 0, dv: 2, dp: 0, dg: 2, r: "理解保育與住民生計如何雙贏。" },
+          { l: "無視警示夜間單獨走近草叢拍野生動物", dm: -200, dh: -20, dv: -10, dp: 0, dg: 0, deathTag: "accident", r: "遭到驚嚇野獸追逐且被大量蚊蟲叮咬發燒！" }
+        ]
+      },
+      {
+        id: "T38", country: "尼泊爾", region: "加德滿都", name: "帕坦杜巴廣場", cat: "human", x: 526, y: 232,
+        textbook: "強震重建與文化遺產",
+        desc: "紅磚神廟與木雕窗櫺細膩如畫，部分木樑仍可見 2015 年大地震後正在進行的古蹟修復鷹架。",
+        insight: "位於歐亞與印度板塊碰撞帶，尼泊爾地震災害頻繁，社區以傳統工藝與國際協助共同修復古蹟。",
+        choices: [
+          { l: "購買官方門票支持古蹟抗震修復基金", dm: -650, dh: 2, dv: 2, dp: 0, dg: 2, r: "同時記熟當地地震避難廣場位置。" },
+          { l: "拜訪銅雕職人記錄尼瓦爾族建築特色", dm: -450, dh: 2, dv: 0, dp: 0, dg: 2, r: "收穫豐富的人文歷史筆記。" },
+          { l: "翻越修復圍籬進入危樓內部搶拍古雕", dm: -1200, dh: -12, dv: -8, dp: -6, dg: 0, r: "落灰砸中肩膀並被管理員罰款驅離。" }
+        ]
+      },
+      {
+        id: "T39", country: "尼泊爾", region: "波卡拉", name: "波卡拉費瓦湖", cat: "danger", x: 486, y: 220,
+        textbook: "山地戶外活動與保險理賠",
+        desc: "雪山倒映在寧靜湖面，天空飛滿五彩滑翔傘，攤商推銷不到市價一半的「無限制飛行體驗」。",
+        insight: "高空極限運動須核實營運商執照、裝備年檢及「特定運動條款」，多數基本旅平險不理賠滑翔傘。",
+        choices: [
+          { l: "選擇安全紀錄佳的認證中心並確認險種", dm: -3200, dh: 4, dv: 6, dp: 2, dg: 2, r: "安全翱翔在安納普爾納雪峰前！" },
+          { l: "在湖畔劃小船仰望魚尾峰與記錄天氣", dm: -600, dh: 6, dv: 2, dp: 0, dg: 1, r: "愜意又零風險的湖畔時光。" },
+          { l: "貪便宜搭黑牌滑翔傘遭遇亂流硬著陸", dm: -9500, dh: -24, dv: -12, dp: 0, dg: 0, deathTag: "accident", r: "骨折送醫卻發現無合格保險可理賠！" }
+        ]
+      },
+      {
+        id: "T40", country: "尼泊爾", region: "波卡拉", name: "安納普爾納山區", cat: "danger", x: 498, y: 204,
+        textbook: "高山病與直升機後送詐騙",
+        desc: "海拔突破 4,000 公尺後氣溫驟降，雪景壯麗卻令人頭痛欲裂，嚮導卻曖昧提醒「現在呼叫直升機最省事」。",
+        insight: "尼泊爾山區近年傳出不肖社與診所誘導輕症旅客呼叫高價直升機詐保，務必理性評估症狀與是否可自行下降。",
+        choices: [
+          { l: "若僅輕微不適立刻在領隊陪伴下緩慢下撤", dm: -1200, dh: -2, dv: 8, dp: 0, dg: 2, r: "下降 600 公尺後頭痛奇蹟般消退！" },
+          { l: "確認血氧數值並致電保險緊急中心報備", dm: -3500, dh: 2, dv: 8, dp: 2, dg: 2, r: "保留完整證據避免事後天價帳單爭議。" },
+          { l: "盲目相信推銷簽署空白直升機救援授權書", dm: -18000, dh: -12, dv: -14, dp: 0, dg: 0, r: "收到嚇人的天價後送帳單且保險拒賠！" }
+        ]
+      },
+      {
+        id: "T41", country: "尼泊爾", region: "喜馬拉雅", name: "盧卡拉高危機場", cat: "danger", x: 542, y: 214,
+        textbook: "高山短跑道與氣流驟變",
+        desc: "跑道一端是萬丈懸崖、另一端是岩壁，午後大霧瞬間籠罩山谷，航班全數停擺，黃牛兜售昂貴包機座位。",
+        insight: "盧卡拉常因地形雲霧連續停飛數日，規劃珠峰線務必預留 2–3 天緩衝時間，切勿卡死國際段班機。",
+        choices: [
+          { l: "預留緩衝日耐心等待天候好轉再安全起飛", dm: -1400, dh: 2, dv: 6, dp: 0, dg: 1, r: "穩穩搭上隔日首班正規飛機。" },
+          { l: "視情況改採分段健行下撤避免無限枯等", dm: -1000, dh: -4, dv: 4, dp: 0, dg: 2, r: "彈性應變也展現紮實山岳經驗。" },
+          { l: "恐慌之下向黃牛高價購買無保障拼機位", dm: -12000, dh: -6, dv: -10, dp: -4, dg: 0, r: "遭遇取消退費無門，行程大亂！" }
+        ]
+      },
+      {
+        id: "T42", country: "尼泊爾", region: "喜馬拉雅", name: "珠峰基地營山徑", cat: "nature", x: 558, y: 202,
+        textbook: "冰川退縮與高寒帶生態",
+        desc: "海拔突破 5,000 公尺的碎石冰磧地形令每一步都無比沉重，遠方冰河明顯退縮露出灰黑岩床。",
+        insight: "喜馬拉雅被稱為「第三極」，暖化正加速冰川融化與冰湖潰決風險，牽動全南亞數億人的河川水源。",
+        choices: [
+          { l: "穿妥保暖層緩步前行並記錄冰川退縮線", dm: -1600, dh: -6, dv: 4, dp: 0, dg: 3, r: "站上夢想高度並見證氣候變遷鐵證！" },
+          { l: "量力而為於雪山觀景台折返保全體力", dm: -800, dh: 4, dv: 4, dp: 0, dg: 1, r: "平安是最高級的山岳智慧。" },
+          { l: "強行夜襲暴雪路段且沒帶備用保暖衣", dm: -1000, dh: -28, dv: -10, dp: 0, dg: 0, deathTag: "altitude", r: "嚴重失溫加缺氧，性命垂危！" }
+        ]
+      },
+      {
+        id: "T43", country: "尼泊爾", region: "南部平原", name: "藍毘尼佛陀誕生地", cat: "human", x: 470, y: 238,
+        textbook: "宗教朝聖與國際合作",
+        desc: "寬廣園區匯聚各國援建的風格寺院，平坦步道的陰影下卻偶有酷熱與蚊蟲考驗。",
+        insight: "藍毘尼與菩提伽耶共同構成跨國佛教朝聖圈，印證宗教文化不受現代國界限制。",
+        choices: [
+          { l: "租借電動高爾夫車防曬巡禮各國寺院", dm: -700, dh: 4, dv: 2, dp: 0, dg: 2, r: "輕鬆收穫滿滿文化視野。" },
+          { l: "安靜觀賞和平火炬並記錄園區規劃", dm: -200, dh: 4, dv: 2, dp: 0, dg: 1, r: "身心徹底放鬆。" },
+          { l: "正午徒步走完數公里無遮蔭大道", dm: 0, dh: -12, dv: -2, dp: 0, dg: 0, deathTag: "heat", r: "頭暈眼花差點中暑。" }
+        ]
+      },
+      {
+        id: "T44", country: "尼泊爾", region: "加德滿都", name: "巴克塔普爾陶藝村", cat: "human", x: 536, y: 226,
+        textbook: "傳統手工藝與婦女協力",
+        desc: "廣場鋪滿正在日曬的紅土陶罐，當地婦女熱情招呼你體驗手拉坯與了解地震後自立工坊。",
+        insight: "透過社區觀光與手工藝直接支持在地婦女合作社，可創造比大型渡假村更穩定的災害復原力。",
+        choices: [
+          { l: "體驗手作陶器並直接向婦女工坊購買", dm: -900, dh: 4, dv: -2, dp: 0, dg: 2, r: "暖心交流，印記滿滿。" },
+          { l: "記録傳統木雕與廣場集體曝曬空間", dm: -300, dh: 2, dv: 0, dp: 0, dg: 2, r: "絕佳的文化景觀紀錄。" },
+          { l: "誤撞翻整排晾曬陶坯卻拒絕對不起賠錢", dm: -2500, dh: -2, dv: -6, dp: -4, dg: 0, r: "引起全廣場注目且尷尬賠償！" }
+        ]
+      },
+      {
+        id: "T45", country: "尼泊爾", region: "加德滿都", name: "納加闊特觀景稜線", cat: "nature", x: 540, y: 240,
+        textbook: "喜馬拉雅日出與能見度",
+        desc: "涼季清晨整排雪白喜馬拉雅峰牆一覽無遺，但若是雨季或焚燒季節則常只見白茫茫雲霧。",
+        insight: "東北季風乾涼季空氣穩定乾燥，是遠眺喜馬拉雅連峰最佳時節。",
+        choices: [
+          { l: "選在乾爽清晨登高拍下壯麗雪峰全景", dm: -700, dh: 6, dv: 2, dp: 0, dg: 2, r: "震撼日出讓你所有疲勞一掃而空！" },
+          { l: "在山腰茶莊喝熱奶茶靜待雲開", dm: -400, dh: 6, dv: 0, dp: 0, dg: 1, r: "超棒的體力修復站。" },
+          { l: "大霧瀰漫仍摸黑走到無護欄邊坡找角度", dm: 0, dh: -16, dv: -6, dp: 0, dg: 0, r: "腳滑滾落斜坡摔得灰頭土臉！" }
+        ]
+      },
+      // ---- 巴基斯坦 (T46–T54，共 9 景) ----
+      {
+        id: "T46", country: "巴基斯坦", region: "北部山區", name: "伊斯蘭馬巴德", cat: "econ", x: 246, y: 142,
+        textbook: "規劃首都與伊斯蘭建築",
+        desc: "寬敞整齊的林蔭大道背靠山脈，白色帳篷造型費薩爾清真寺極具現代感，安檢站點密集。",
+        insight: "伊斯蘭馬巴德為 1960 年代新建規劃首都，與舊都卡拉奇形成空間對比；簽證審查較他國嚴格。",
+        choices: [
+          { l: "隨身攜帶護照與簽證影本配合正規查驗", dm: -700, dh: 2, dv: 6, dp: 6, dg: 2, r: "合規通行並驚嘆費薩爾清真寺美學。" },
+          { l: "整理備援聯絡清單與住宿登記紀錄", dm: -300, dh: 2, dv: 4, dp: 4, dg: 1, r: "高度準備贏得安檢人員友善對待。" },
+          { l: "拒絕對警方出示護照或亂拍政府檢查哨", dm: -2500, dh: -4, dv: -8, dp: -22, dg: 0, r: "遭帶回警局盤查數小時並記警告！" }
+        ]
+      },
+      {
+        id: "T47", country: "巴基斯坦", region: "旁遮普", name: "拉合爾巴德夏希寺", cat: "human", x: 236, y: 196,
+        textbook: "紅砂岩清真寺與茶館文化",
+        desc: "宏偉紅砂岩拱門容納十萬人禮拜，老城茶館長老熱情招呼你入座並分享巴基斯坦熱情款待精神。",
+        insight: "拉合爾保存豐富蒙兀兒建築群；進入清真寺須脫鞋、遵守遮蔽肩腿與女性頭巾禮儀。",
+        choices: [
+          { l: "依規披戴頭巾長袍安靜參觀莊嚴庭院", dm: -400, dh: 2, dv: 2, dp: 2, dg: 2, r: "贏得在地信徒真誠微笑與讚許。" },
+          { l: "受邀在正規茶館交流並注意飲食衛生", dm: -250, dh: 4, dv: -4, dp: 0, dg: 2, r: "深刻體驗巴基斯坦人的好客文化。" },
+          { l: "短褲無遮蔽闖入禮拜區高聲聊天", dm: -600, dh: -2, dv: -8, dp: -10, dg: 0, r: "被管理員嚴肅請出且破壞旅人形象。" }
+        ]
+      },
+      {
+        id: "T48", country: "巴基斯坦", region: "北部山區", name: "白沙瓦邊貿古市集", cat: "scam", x: 192, y: 152,
+        textbook: "開伯爾隘口與邊境貿易",
+        desc: "歷史悠久的隘口市集充斥地毯、香料與古董商人，同時氛圍較保守且安全警戒級別偏高。",
+        insight: "開伯爾隘口自古為中亞進入南亞的關鍵陸路通道，今日鄰近阿富汗邊界須隨時留意官方旅遊警示。",
+        choices: [
+          { l: "僅由官方核准在地嚮導陪同白天快閃", dm: -1200, dh: -2, dv: 8, dp: 4, dg: 2, r: "安全見證千年古貿易通道風采。" },
+          { l: "觀察各族群服飾與市集貨物來源地理", dm: -300, dh: 0, dv: 4, dp: 0, dg: 1, r: "充實的人文地理紀錄。" },
+          { l: "私下與無牌商人交易高價古錢幣文物", dm: -6800, dh: -6, dv: -12, dp: -18, dg: 0, r: "不僅買到假貨還差點觸犯文物走私法！" }
+        ]
+      },
+      {
+        id: "T49", country: "巴基斯坦", region: "信德省", name: "摩亨佐達羅遺址", cat: "human", x: 174, y: 318,
+        textbook: "印度河古文明與都市排水",
+        desc: "四千年前整齊的棋盤式磚砌街廓與下水道系統令你震撼，但周邊烈日乾燥毫無遮蔽。",
+        insight: "印度河文明是南亞最早都市化農業文明之一，以完善的公共浴場與地下排水聞名於世。",
+        choices: [
+          { l: "備妥大量飲水清晨記錄古文明排水設計", dm: -700, dh: 0, dv: 2, dp: 0, dg: 2, r: "古人的衛生智慧遠超預期！" },
+          { l: "於博物館吹冷氣研讀印章與貿易網絡", dm: -400, dh: 4, dv: 2, dp: 0, dg: 2, r: "避開正午酷熱並大幅增進知識。" },
+          { l: "未帶水壺正午獨自繞行整個沙漠遺址", dm: 0, dh: -18, dv: -6, dp: 0, dg: 0, deathTag: "heat", r: "酷熱暈眩倒在磚牆旁！" }
+        ]
+      },
+      {
+        id: "T50", country: "巴基斯坦", region: "信德省", name: "蘇庫爾印度河平原", cat: "nature", x: 196, y: 298,
+        textbook: "印度河水協定與洪災風險",
+        desc: "龐大攔河水閘調配著乾旱平原的命脈，季風異常時卻也常常讓低窪農田化為澤國。",
+        insight: "巴基斯坦農業高度仰賴印度河灌溉，與上游印度的《印度河水協定》直接關係國家糧食與電力命脈。",
+        choices: [
+          { l: "觀察巨大水閘並整理印巴跨境水源議題", dm: -300, dh: 0, dv: 4, dp: 0, dg: 2, r: "透徹掌握南亞地緣水政治關鍵。" },
+          { l: "加強防蚊並只喝密封礦泉水補充水分", dm: -500, dh: 4, dv: 4, dp: 0, dg: 1, r: "徹底遠離水媒疾病與登革熱。" },
+          { l: "在滯洪積水區赤腳戲水且未擦防蚊液", dm: -100, dh: -18, dv: -6, dp: 0, dg: 0, r: "感染嚴重發燒腹瀉，體力驟減！" }
+        ]
+      },
+      {
+        id: "T51", country: "巴基斯坦", region: "北部山區", name: "克什米爾控制線", cat: "danger", x: 294, y: 120,
+        textbook: "印巴衝突與主權爭議區",
+        desc: "高聳山谷隔開實控線兩側，哨塔林立、通訊訊號時斷時續，空氣中瀰漫高度軍事戒備感。",
+        insight: "喀什米爾橫跨印度、巴基斯坦與中國爭議地帶，為南亞最具爆發風險的邊境熱點，旅客應嚴格遵守禁區令。",
+        choices: [
+          { l: "僅在核准安全觀景區停留，絕不靠近禁區", dm: -600, dh: 0, dv: 10, dp: 4, dg: 2, r: "理性克制讓你安全完成地理田野觀察。" },
+          { l: "主動向旅宿確認最新邊境通行通報", dm: -200, dh: 2, dv: 6, dp: 4, dg: 1, r: "掌握風險資訊是最強護身符。" },
+          { l: "好奇嘗試私下穿越管制哨拍攝對岸陣地", dm: -4500, dh: -16, dv: -14, dp: -40, dg: 0, deathTag: "border", r: "觸發武裝警戒，行程強制終止並遭遣返！" }
+        ]
+      },
+      {
+        id: "T52", country: "巴基斯坦", region: "北部山區", name: "喀喇崑崙公路埡口", cat: "nature", x: 264, y: 92,
+        textbook: "中巴經濟走廊與冰川峽谷",
+        desc: "蜿蜒懸崖上的世界最高柏油公路連接中巴兩國，卡車緩慢穿過冰川融水切割的壯觀峽谷。",
+        insight: "喀喇崑崙公路是「一帶一路」中巴經濟走廊關鍵陸路，但地質脆弱、崩塌頻發且長期維運成本高昂。",
+        choices: [
+          { l: "包正規高底盤四驅車白天安全行駛", dm: -2200, dh: -2, dv: 6, dp: 2, dg: 2, r: "收穫一生難忘的雪山公路視野。" },
+          { l: "記錄沿線地緣建設與崩塌防護工程", dm: -400, dh: 0, dv: 2, dp: 0, dg: 2, r: "紮實結合自然地理與地緣經濟。" },
+          { l: "大雪封路前強行搭便車搶過高海拔埡口", dm: -800, dh: -24, dv: -10, dp: 0, dg: 0, deathTag: "altitude", r: "受困風雪中失溫險象環生！" }
+        ]
+      },
+      {
+        id: "T53", country: "巴基斯坦", region: "北部山區", name: "罕薩山谷長壽村", cat: "human", x: 286, y: 102,
+        textbook: "高山綠洲與灌溉渠網",
+        desc: "雪山環抱的梯田開滿杏花，村民飲用冰川融水與天然果乾，親切熱情且識字率遠超周邊地區。",
+        insight: "罕薩山谷依托精巧的冰川導水渠網發展高山綠洲農業，被視為社群互助與生態調適典範。",
+        choices: [
+          { l: "入住民宿支持社區旅遊並學習引水技術", dm: -1000, dh: 8, dv: 0, dp: 0, dg: 2, r: "空氣清新心情舒暢，體力明顯回升！" },
+          { l: "向當地長輩請教高山梯田永續農法", dm: -200, dh: 4, dv: -2, dp: 0, dg: 2, r: "溫暖又充滿智慧的山居對話。" },
+          { l: "隨意採摘民宅未熟果實且忽視夜晚低溫", dm: -300, dh: -10, dv: -4, dp: 0, dg: 0, r: "著涼加腹痛影響了後續步伐。" }
+        ]
+      },
+      {
+        id: "T54", country: "巴基斯坦", region: "信德省", name: "卡拉奇深水商港", cat: "econ", x: 152, y: 368,
+        textbook: "最大港都與都會治安挑戰",
+        desc: "龐大貨櫃船與繁華市集交織，但人口暴增導致交通擁擠且入夜後部分街區治安亮起紅燈。",
+        insight: "卡拉奇是巴基斯坦經濟心臟與最大出海口，近年伴隨快速都市化出現水電短缺與安全管理課題。",
+        choices: [
+          { l: "僅使用認證叫車平台並於天黑前返旅宿", dm: -850, dh: 2, dv: 8, dp: 2, dg: 1, r: "順利完成南線海港轉乘規劃。" },
+          { l: "在安全商區記錄海運出口與經濟結構", dm: -400, dh: 0, dv: 4, dp: 0, dg: 2, r: "充實的港口地理觀察。" },
+          { l: "深夜單獨拿著手機站在路邊滑地圖找路", dm: -5200, dh: -10, dv: -12, dp: -4, dg: 0, r: "瞬間遭飛車歹徒搶走財物！" }
+        ]
+      },
+      // ---- 斯里蘭卡 (T55–T62，共 8 景) ----
+      {
+        id: "T55", country: "斯里蘭卡", region: "沿海", name: "可倫坡海濱商區", cat: "econ", x: 434, y: 678,
+        textbook: "印度洋樞紐與經濟復甦",
+        desc: "閃亮的港口新城高樓與殖民建築並列，剛經歷外債破產風暴的物價仍讓人感受到通貨膨脹痕跡。",
+        insight: "斯里蘭卡扼守印度洋東西航道咽喉，2022 年因外債危機破產，目前正推動觀光與財政改革復甦。",
+        choices: [
+          { l: "使用正規 APP 叫車並支援當地合法商旅", dm: -800, dh: 2, dv: 6, dp: 2, dg: 2, r: "避開機場黃牛，順暢展開環島之旅。" },
+          { l: "整理斯里蘭卡 ETA 簽證與緊急聯繫資訊", dm: -200, dh: 0, dv: 4, dp: 4, dg: 1, r: "通關順暢零負擔。" },
+          { l: "誤信高匯率私人換匯及天價市區嘟嘟車", dm: -4600, dh: -2, dv: -10, dp: 0, dg: 0, r: "短程車資竟然被喊到十倍價格！" }
+        ]
+      },
+      {
+        id: "T56", country: "斯里蘭卡", region: "山區", name: "康提佛牙寺市區", cat: "scam", x: 456, y: 668,
+        textbook: "佛教聖地與觀光香料詐術",
+        desc: "湖畔白廟莊嚴肅穆，但街口「友善導遊」拼命要帶你去免費參觀國營草本香料園領贈品。",
+        insight: "康提經典騙局是免費載往「假國營香料園」，塗抹藥膏後高壓推銷數倍高價精油與假醫療品。",
+        miniGame: { q: "司機熱心說「順路去政府補助的草本香料園免費體驗」，你應該？", good: "禮貌回絕並明確要求直達佛牙寺", bad: "覺得不買沒關係進去吹風免費按摩" },
+        choices: [
+          { l: "直接前往佛牙寺並嚴守遮肩脫鞋禮儀", dm: -600, dh: 2, dv: 6, dp: 2, dg: 2, r: "安靜體會上座部佛教莊嚴氛圍。" },
+          { l: "與當地長輩聊聊茶業與佛教節慶文化", dm: -250, dh: 4, dv: -2, dp: 0, dg: 2, r: "溫暖友善的島嶼日常。" },
+          { l: "進香料園抹了藥油被迫高價買整套藥膏", dm: -7200, dh: -2, dv: -10, dp: 0, dg: 0, r: "連小費加上誇大藥材荷包大出血！" }
+        ]
+      },
+      {
+        id: "T57", country: "斯里蘭卡", region: "山區", name: "努沃勒埃利耶茶園", cat: "human", x: 462, y: 682,
+        textbook: "殖民栽培業與錫蘭紅茶",
+        desc: "雲霧繚繞的丘陵鋪滿翠綠茶梯田，採茶女工背著竹籃穿梭其中，但微薄日薪仍令人心酸。",
+        insight: "英國殖民時期引進的熱帶栽培業成就錫蘭紅茶世界聲譽，今日卻面臨勞權偏低與極端氣候減產考驗。",
+        choices: [
+          { l: "參訪公平貿易茶廠與女工協力社", dm: -1000, dh: 6, dv: 0, dp: 0, dg: 2, r: "喝到最香醇的紅茶並支持合理報酬。" },
+          { l: "記錄海拔溫度如何造就紅茶層次風味", dm: -300, dh: 4, dv: 0, dp: 0, dg: 2, r: "完美印證熱帶山區農業垂直分布。" },
+          { l: "隨意購買路邊無封口混充高價白毫茶", dm: -2800, dh: 0, dv: -6, dp: 0, dg: 0, r: "開封發現是廉價陳年茶末。" }
+        ]
+      },
+      {
+        id: "T58", country: "斯里蘭卡", region: "山區", name: "艾拉九孔橋山線", cat: "danger", x: 472, y: 690,
+        textbook: "山地鐵路與網紅致命效應",
+        desc: "藍色高山火車緩緩駛出茶園拱橋，眾多遊客擠在窄小軌道旁甚至身體懸空掛出車廂外搶拍。",
+        insight: "為拍攝社群美照而探出高速火車門或坐在鐵軌中央，近年已在斯里蘭卡引發多起致命摔落與撞擊事故。",
+        choices: [
+          { l: "於橋下安全茶園觀景坡拍攝全景火車", dm: -300, dh: 4, dv: 6, dp: 0, dg: 2, r: "構圖更壯麗而且百分之百安全！" },
+          { l: "在車廂內坐穩窗邊欣賞雲霧茶山風景", dm: -400, dh: 4, dv: 4, dp: 0, dg: 1, r: "享受最放鬆的鐵道慢旅。" },
+          { l: "模仿網紅懸空掛在車門外擺拍轉彎", dm: -300, dh: -24, dv: -12, dp: 0, dg: 0, deathTag: "accident", r: "肩膀擦撞山壁樹枝重摔進車廂！" }
+        ]
+      },
+      {
+        id: "T59", country: "斯里蘭卡", region: "沿海", name: "尼甘布漁村礁湖", cat: "nature", x: 432, y: 654,
+        textbook: "潟湖漁業與海洋生態",
+        desc: "三角風帆船乘風破浪返港，沙灘上鋪滿曬乾的小魚，清晨魚市場交易聲此起彼落。",
+        insight: "潟湖地形兼具天然避風港與養殖機能，但也特別容易受到塑膠海廢與沿岸水位上升衝擊。",
+        choices: [
+          { l: "記錄潟湖與潮間帶傳統風帆漁業作業", dm: -350, dh: 2, dv: 2, dp: 0, dg: 2, r: "看見海島聚落的生態節奏。" },
+          { l: "參與旅宿淨灘並妥善分類旅遊垃圾", dm: -100, dh: 2, dv: 2, dp: 0, dg: 2, r: "為守護印度洋盡一份心力。" },
+          { l: "未塗防曬赤腳踩在滿是魚刺礁石的淺水", dm: 0, dh: -12, dv: -4, dp: 0, dg: 0, r: "腳底割傷且嚴重曬傷。" }
+        ]
+      },
+      {
+        id: "T60", country: "斯里蘭卡", region: "沿海", name: "雅拉國家公園", cat: "nature", x: 482, y: 702,
+        textbook: "季風森林與人象衝突",
+        desc: "乾爽草原與潟湖棲息著密集的錫蘭花豹與亞洲象，吉普車司機突然猛踩油門試圖逼近大象拍照。",
+        insight: "棲地碎片化加劇南亞「人象衝突」；生態旅遊守則是保持安全車距、熄火安靜且絕不餵食。",
+        choices: [
+          { l: "要求司機保持距離安靜以望遠鏡觀察", dm: -1800, dh: 4, dv: 4, dp: 0, dg: 2, r: "幸運遠觀花豹優雅穿越林道！" },
+          { l: "記錄人象衝突預警圍籬與保育方式", dm: -400, dh: 2, dv: 2, dp: 0, dg: 2, r: "紮實的生態地理觀察。" },
+          { l: "默許司機狂飆逼近野生象群閃光燈連拍", dm: -1500, dh: -20, dv: -8, dp: 0, dg: 0, deathTag: "accident", r: "受驚大象怒衝吉普車險些翻覆！" }
+        ]
+      },
+      {
+        id: "T61", country: "斯里蘭卡", region: "山區", name: "獅子岩希吉里耶", cat: "danger", x: 458, y: 642,
+        textbook: "火山岩頸與熱季攀登",
+        desc: "兩百公尺高的橘紅巨岩孤聳於平疇之上，鐵梯陡峭曝曬且偶爾傳出野生虎頭蜂驚擾消息。",
+        insight: "獅子岩為古老岩漿冷卻侵蝕殘留的岩頸奇觀，高溫曝曬時攀登對長者心肺負荷極大。",
+        choices: [
+          { l: "清晨開門即慢步登頂並大量補充水分", dm: -1500, dh: -2, dv: 4, dp: 0, dg: 2, r: "避開人龍與酷暑，飽覽水上宮殿遺址！" },
+          { l: "僅欣賞底部花園水池與遠眺巨岩雄姿", dm: -600, dh: 4, dv: 2, dp: 0, dg: 1, r: "體力保留極佳且視角開闊。" },
+          { l: "正午酷熱大聲喧嘩且沒帶半滴水硬衝頂", dm: -500, dh: -22, dv: -8, dp: 0, dg: 0, deathTag: "heat", r: "半途熱衰竭頭暈加上驚擾蜂群！" }
+        ]
+      },
+      {
+        id: "T62", country: "斯里蘭卡", region: "沿海", name: "漢班托塔深水港", cat: "econ", x: 468, y: 712,
+        textbook: "一帶一路與債務地緣政治",
+        desc: "寬闊寂靜的深水港碼頭吊車高聳，當地司機無奈指出當初興建的機場與港口背負龐大外債。",
+        insight: "漢班托塔港因無法償還開發貸款而簽署 99 年租約，成為國際討論「債務陷阱外交」的代表地標。",
+        choices: [
+          { l: "記錄港口位置對印度洋航道的戰略意義", dm: -400, dh: 0, dv: 4, dp: 0, dg: 3, r: "一舉連通課本地緣政治與經濟危機！" },
+          { l: "遠眺港口週邊並遵守管制區攝影規範", dm: -300, dh: 2, dv: 4, dp: 2, dg: 1, r: "合規安全完成實察。" },
+          { l: "無視警告飛空拍機俯拍敏感港區設施", dm: -4000, dh: -4, dv: -8, dp: -20, dg: 0, r: "遭海警盤查扣機並罰款！" }
+        ]
+      },
+      // ---- 孟加拉 (T63–T70，共 8 景) ----
+      {
+        id: "T63", country: "孟加拉", region: "三角洲", name: "達卡舊城區", cat: "econ", x: 638, y: 368,
+        textbook: "全球最高人口密度首都",
+        desc: "色彩繽紛的人力三輪車如浪潮塞滿十字路口，喇叭聲震耳欲聾，你還得小心隨身手機。",
+        insight: "達卡坐落於全球最大三角洲低地，人口密度極高且交通基礎設施超載，台灣旅客需事前辦妥簽證。",
+        choices: [
+          { l: "妥善保管簽證並採步行搭配捷運緩慢移動", dm: -600, dh: -2, dv: 6, dp: 4, dg: 2, r: "有效避開驚人塞車與街頭扒手。" },
+          { l: "觀察三輪車彩繪藝術與高密度街廓", dm: -300, dh: 0, dv: 2, dp: 0, dg: 2, r: "充滿生命力的南亞都市紀實。" },
+          { l: "在無止境車陣中將相機伸出車窗外滑拍", dm: -4800, dh: -6, dv: -10, dp: 0, dg: 0, r: "瞬間被車旁少年搶走裝置逃入小巷！" }
+        ]
+      },
+      {
+        id: "T64", country: "孟加拉", region: "三角洲", name: "達卡成衣工業園區", cat: "econ", x: 626, y: 354,
+        textbook: "快時尚分工與勞工處境",
+        desc: "數萬名女工湧出巨大成衣廠，街角仍看得到對最低工資與工安標準抗議的布條與討論。",
+        insight: "孟加拉為全球第二大成衣出口國，歐美平價快時尚的背後，常伴隨超長工時與染整廢水污染外部成本。",
+        choices: [
+          { l: "訪問公平貿易組織了解紡織廠工安改革", dm: -450, dh: 0, dv: 2, dp: 0, dg: 3, r: "將全球化產業鏈的真實代價刻在心裡！" },
+          { l: "紀錄工廠排放與河岸環境影響", dm: -200, dh: -2, dv: 2, dp: 0, dg: 2, r: "深度連結經濟與環境永續議題。" },
+          { l: "未申請許可擅闖作業中廠房與保安衝突", dm: -2000, dh: -6, dv: -8, dp: -10, dg: 0, r: "引發驅離與證件查問。" }
+        ]
+      },
+      {
+        id: "T65", country: "孟加拉", region: "三角洲", name: "薩瓦爾河岸紀念地", cat: "human", x: 616, y: 368,
+        textbook: "拉納廣場教訓與防災",
+        desc: "河畔低地雨季隨時淹沒街道，曾經發生的工廠倒塌悲劇提醒世界廉價建築的致命代價。",
+        insight: "2013 年拉納廣場倒塌造成逾千名工人罹難，促使全球品牌與孟加拉推動嚴格的建築與消防稽查。",
+        choices: [
+          { l: "安靜追思並記錄建築結構抗災改革歷程", dm: -250, dh: 2, dv: 2, dp: 0, dg: 2, r: "極具反省深度的公民地理行程。" },
+          { l: "確認住宿飯店消防逃生梯與高樓安全", dm: -500, dh: 4, dv: 6, dp: 0, dg: 1, r: "旅行安全意識全面升級！" },
+          { l: "雨季仍貪便宜入住牆面明顯滲水裂縫旅舍", dm: -100, dh: -14, dv: -8, dp: 0, dg: 0, r: "半夜漏水跳電被迫狼狽換館。" }
+        ]
+      },
+      {
+        id: "T66", country: "孟加拉", region: "三角洲", name: "吉大港拆船工業區", cat: "nature", x: 678, y: 404,
+        textbook: "跨國廢棄物與環境正義",
+        desc: "巨大退役貨輪擱淺在灰色泥灘上，工人冒著高風險切割含石綿與重金屬鋼板，濃煙籠罩海岸。",
+        insight: "全球高比例報廢船舶被運往孟加拉、印度與巴基斯坦海灘拆解，凸顯跨國環境正義與職災問題。",
+        choices: [
+          { l: "於遠處公共觀景處記錄拆船產業空間", dm: -450, dh: -2, dv: 4, dp: 0, dg: 3, r: "直擊全球化下最震撼的環境案例。" },
+          { l: "與環保研究員討論安全拆船法規進展", dm: -300, dh: 0, dv: 2, dp: 0, dg: 2, r: "滿載思辨價值的學習旅程。" },
+          { l: "無護具偷跑進重油污染泥灘撿拾廢鐵拍照", dm: -600, dh: -20, dv: -10, dp: -6, dg: 0, r: "吸入毒煙又割傷腿部，嚴重感染！" }
+        ]
+      },
+      {
+        id: "T67", country: "孟加拉", region: "沿海", name: "科克斯巴札爾長灘", cat: "danger", x: 682, y: 432,
+        textbook: "孟加拉灣氣旋與風暴潮",
+        desc: "綿延百公里的沙灘迎著洶湧浪花，遠方海平面低氣壓雲牆翻湧，手機突然響起紅色氣旋警報！",
+        insight: "孟加拉灣漏斗狀地形與低窪三角洲使風暴潮破壞力驚人，遇警報必須第一時間往內陸高地混凝土避難所撤離。",
+        miniGame: { q: "海岸邊收到熱帶氣旋風暴潮警報，下列哪項撤離方式最安全？", good: "立刻離開低窪海灘前往內陸混凝土避難所", bad: "留在海邊木屋關緊門窗看巨浪" },
+        choices: [
+          { l: "立刻配合防災指示轉往內陸高層安全建物", dm: -1200, dh: 2, dv: 8, dp: 0, dg: 2, r: "完美避開狂風巨浪與淹水危機！" },
+          { l: "提前改簽往達卡方向交通工具避災", dm: -2000, dh: 0, dv: 6, dp: 0, dg: 1, r: "損失小錢但保全了最大安全。" },
+          { l: "無視紅旗跑去海邊開直播拍攝氣旋大浪", dm: -500, dh: -30, dv: -12, dp: 0, dg: 0, deathTag: "flood", r: "風暴潮倒灌捲走所有裝備，生死一線！" }
+        ]
+      },
+      {
+        id: "T68", country: "孟加拉", region: "東北山區", name: "錫爾赫特茶山濕地", cat: "nature", x: 668, y: 342,
+        textbook: "洪泛濕地與季風生態",
+        desc: "雨季時整片低地化作內陸水鄉，漁舟穿梭於浸水的綠樹之間，形成獨特的沼澤森林風光。",
+        insight: "錫爾赫特位於梅克納河上游與印度迎風山麓交界，豪雨時易積水卻也孕育豐富茶園與濕地漁業。",
+        choices: [
+          { l: "穿妥防滑雨鞋搭正規船隻巡禮沼澤林", dm: -950, dh: 4, dv: 2, dp: 0, dg: 2, r: "彷彿滑行在翡翠鏡面上的奇幻體驗！" },
+          { l: "在乾燥山坡茶園品茶避雨休息", dm: -500, dh: 6, dv: 0, dp: 0, dg: 1, r: "雨聲茶香徹底療癒疲勞。" },
+          { l: "強降雨仍貿然步行橫越暴漲泥濘堤道", dm: -200, dh: -16, dv: -6, dp: 0, dg: 0, deathTag: "flood", r: "腳滑跌入急流差點嗆水！" }
+        ]
+      },
+      {
+        id: "T69", country: "孟加拉", region: "三角洲", name: "孫德爾本斯紅樹林", cat: "nature", x: 604, y: 422,
+        textbook: "紅樹林防災與鹽水入侵",
+        desc: "盤根錯節的氣生根如天然綠色長城擋住海浪，濕熱空氣中蚊群飛舞，河岸不時傳來孟加拉虎蹤跡。",
+        insight: "世界最大紅樹林生態系可大幅緩衝氣旋風暴潮，但氣候暖化與海平面上升正加劇土地鹽化。",
+        choices: [
+          { l: "跟隨持證巡林船隊安靜遠觀並強化防蚊", dm: -1600, dh: 2, dv: 4, dp: 2, dg: 3, r: "親見紅樹林護岸奇蹟，印記大進帳！" },
+          { l: "紀錄潮汐鹽度變化對周邊稻作的衝擊", dm: -400, dh: 0, dv: 2, dp: 0, dg: 2, r: "具體印證全球暖化對南亞的衝擊。" },
+          { l: "脫隊赤腳踏入泥灘近距離追拍野獸腳印", dm: -400, dh: -22, dv: -10, dp: 0, dg: 0, deathTag: "accident", r: "遭毒蚊叮咬發燒並驚動潛伏危險！" }
+        ]
+      },
+      {
+        id: "T70", country: "孟加拉", region: "三角洲", name: "巴里薩爾水上市場", cat: "danger", x: 632, y: 404,
+        textbook: "水上運輸與超載渡輪風險",
+        desc: "清晨數十艘滿載番石榴的木舟在河道交易，大型渡輪甲板卻擠到連站立空間都沒有還打算出航。",
+        insight: "孟加拉河網密布高度仰賴水路，但超載加上季風驟雨常導致重大翻船事故，務必確認救生設備。",
+        choices: [
+          { l: "選乘載客未滿的小型平穩接駁船並穿救生衣", dm: -700, dh: 4, dv: 6, dp: 0, dg: 2, r: "平安體驗世界級水上果菜市集！" },
+          { l: "於安全木橋高處記錄三角洲水道生活網", dm: -200, dh: 2, dv: 2, dp: 0, dg: 2, r: "既精彩又零落水風險。" },
+          { l: "為了省錢硬擠進嚴重傾斜的超載大渡輪", dm: -200, dh: -22, dv: -10, dp: 0, dg: 0, deathTag: "flood", r: "突遇強風浪進水，驚恐逃生！" }
+        ]
+      },
+      // ---- 不丹 (T71–T75，共 5 景) ----
+      {
+        id: "T71", country: "不丹", region: "帕羅", name: "帕羅河谷機場", cat: "econ", x: 616, y: 232,
+        textbook: "高價值低密度觀光與 SDF",
+        desc: "飛機靈巧穿過陡峭峽谷降落在唯一國際跑道，邊檢再次核對每日永續發展費（SDF）與預約行程。",
+        insight: "不丹奉行國民幸福總值（GNH），透過收取每日 SDF 永續費控制遊客量並保護高山森林與文化。",
+        choices: [
+          { l: "按規繳清 SDF 並聽從認證導遊簡報", dm: -3200, dh: 4, dv: 6, dp: 8, dg: 2, r: "完美感受零推銷、秩序井然的幸福山國！" },
+          { l: "記錄 SDF 收入如何投入免費醫療與教育", dm: -400, dh: 2, dv: 2, dp: 2, dg: 2, r: "深刻理解永續觀光的政策成本。" },
+          { l: "試圖偽造停留天數規避永續發展費", dm: -9500, dh: -4, dv: -10, dp: -28, dg: 0, r: "遭海關即時查獲補罰並留紀錄！" }
+        ]
+      },
+      {
+        id: "T72", country: "不丹", region: "廷布", name: "廷布首都政府區", cat: "human", x: 630, y: 226,
+        textbook: "無紅綠燈首都與傳統服裝",
+        desc: "穿戴國服的市民在白牆紅檐建築間從容漫步，交警以優雅手勢指揮著這座沒有紅綠燈的首都。",
+        insight: "不丹要求官方與寺院場合穿著傳統服裝（男 Gho、女 Kira），展現小國對本土文化認同的堅持。",
+        choices: [
+          { l: "尊重禮儀租借傳統服飾造訪扎西卻宗", dm: -900, dh: 4, dv: 2, dp: 4, dg: 2, r: "贏得在地居民熱烈掌聲與合照！" },
+          { l: "拜訪國家織布博物館記錄文化保存", dm: -450, dh: 2, dv: 2, dp: 0, dg: 2, r: "認識喜馬拉雅手工藝精髓。" },
+          { l: "亂闖國家會議管制區且不配合攝影規定", dm: -1500, dh: -2, dv: -6, dp: -12, dg: 0, r: "遭到導遊緊急勸阻並記違規。" }
+        ]
+      },
+      {
+        id: "T73", country: "不丹", region: "山區", name: "普納卡宗河谷", cat: "nature", x: 644, y: 228,
+        textbook: "低谷暖濕氣候與水力發電",
+        desc: "翻越山口降入海拔較低的溫暖河谷，兩條湍急冰川河匯流處佇立著被譽為最美宗堡的白色宮殿。",
+        insight: "不丹利用喜馬拉雅豐富水力出口電力至印度，成為國家最大外匯與碳負排放的重要支柱。",
+        choices: [
+          { l: "走過吊橋欣賞雙河匯流並了解水電外銷", dm: -600, dh: 6, dv: 2, dp: 0, dg: 2, r: "氣候溫潤舒適，體力與心情大加分！" },
+          { l: "記錄宗堡結合宗教與行政的空間配置", dm: -300, dh: 4, dv: 0, dp: 0, dg: 2, r: "紮實的人文地理收穫。" },
+          { l: "無視警示翻下吊橋靠近湍急冰冷河床", dm: -200, dh: -16, dv: -6, dp: 0, dg: 0, r: "踩滑碎石重重摔傷膝蓋！" }
+        ]
+      },
+      {
+        id: "T74", country: "不丹", region: "帕羅", name: "帕羅虎穴寺步道", cat: "danger", x: 618, y: 220,
+        textbook: "垂直海拔健行與高山體力",
+        desc: "寺廟宛如貼在海拔 3,120 公尺的垂直絕壁上，連續陡升三小時對膝蓋與心肺是極大考驗。",
+        insight: "不丹重視森林覆蓋率不低於 60%，但陡峭山徑需量力而為，切勿因面子問題強行加速。",
+        choices: [
+          { l: "配好登山杖慢步分段休息，安全登頂", dm: -900, dh: -6, dv: 4, dp: 0, dg: 3, r: "佇立在絕壁佛寺前感動到屏住呼吸！" },
+          { l: "在半山腰咖啡廳遠望虎穴寺雄姿折返", dm: -600, dh: 4, dv: 2, dp: 0, dg: 1, r: "輕鬆無壓力，照樣美照滿滿。" },
+          { l: "憋氣硬跟年輕隊友狂衝階梯忽視胸悶", dm: -800, dh: -24, dv: -8, dp: 0, dg: 0, deathTag: "altitude", r: "缺氧眩暈摔坐階梯，嚇壞眾人！" }
+        ]
+      },
+      {
+        id: "T75", country: "不丹", region: "山區", name: "崗提冰川黑頸鶴谷", cat: "nature", x: 654, y: 236,
+        textbook: "碳負國家與生態保育",
+        desc: "U 型冰川谷地濕地廣闊，冬季有珍貴的黑頸鶴自青藏高原飛來越冬，全谷夜間禁止刺眼霓虹燈。",
+        insight: "不丹森林吸收的二氧化碳量高於全國排放，是全球極少數實現「碳負排放」的永續典範國家。",
+        choices: [
+          { l: "參加黑頸鶴保育中心導覽並輕聲觀察", dm: -700, dh: 6, dv: 2, dp: 0, dg: 2, r: "純淨空氣讓人宛如重生！" },
+          { l: "拜訪農家體驗低碳木屋生活與生態旅遊", dm: -850, dh: 8, dv: 0, dp: 0, dg: 2, r: "難得的深度慢旅體驗。" },
+          { l: "大喊大叫追趕濕地鳥群驚擾保育區", dm: -1500, dh: -2, dv: -8, dp: -10, dg: 0, r: "遭到保育員嚴厲制止與罰款。" }
+        ]
+      },
+      // ---- 馬爾地夫 (T76–T80，共 5 景) ----
+      {
+        id: "T76", country: "馬爾地夫", region: "環礁", name: "馬列環礁首都", cat: "econ", x: 296, y: 704,
+        textbook: "低地珊瑚島國與淡水危機",
+        desc: "密度驚人的高樓幾乎填滿整座小小珊瑚島，海風帶著鹹味，全國高度依賴海水淡化與跨島渡輪。",
+        insight: "馬爾地夫平均海拔僅約 1.5 公尺，面臨海平面上升存亡威脅；也是南亞人均 GDP 最高卻極度仰賴進口的國家。",
+        choices: [
+          { l: "使用公共多尼渡輪往返居民島省錢又在地", dm: -600, dh: 2, dv: 4, dp: 2, dg: 2, r: "順利銜接環礁交通，省下昂貴快艇費！" },
+          { l: "參觀海堤與人工填海島了解氣候調適", dm: -350, dh: 0, dv: 2, dp: 0, dg: 2, r: "直擊島國對抗海平面上升的實證。" },
+          { l: "無防備接受黑牌水上計程車天價轉乘", dm: -6800, dh: -2, dv: -10, dp: 0, dg: 0, r: "才搭二十分鐘卻被收了離譜美金！" }
+        ]
+      },
+      {
+        id: "T77", country: "馬爾地夫", region: "環礁", name: "渡假島水上屋群", cat: "nature", x: 308, y: 722,
+        textbook: "一島一飯店與珊瑚白化",
+        desc: "蒂芬妮藍的礁湖清澈見底，水上屋下方卻出現部分失去色澤的白化珊瑚，告示提醒勿踩踏礁岩。",
+        insight: "海水異常升溫導致珊瑚白化，進而削弱珊瑚礁保護島嶼免於巨浪侵蝕的天然屏障功能。",
+        choices: [
+          { l: "使用海洋友善防曬乳且浮潛絕不踩珊瑚", dm: -2200, dh: 6, dv: 2, dp: 0, dg: 2, r: "悠游熱帶魚群間，守護藍色生態！" },
+          { l: "聽海洋生物學家分享珊瑚復育計畫", dm: -600, dh: 4, dv: 0, dp: 0, dg: 2, r: "滿載感動的永續旅遊紀錄。" },
+          { l: "貪便宜撿拾活體貝殼珊瑚打算塞進行李", dm: -5500, dh: -2, dv: -8, dp: -22, dg: 0, r: "違反嚴格環保法，機場海關重罰！" }
+        ]
+      },
+      {
+        id: "T78", country: "馬爾地夫", region: "環礁", name: "馬富施居民島", cat: "econ", x: 284, y: 728,
+        textbook: "平民民宿經濟與廢棄物",
+        desc: "開放居民島經營民宿讓背包客也能平價圓夢，但垃圾清運與外來文化磨合仍是島民每天的難題。",
+        insight: "居民島旅遊分散了渡假集團獨佔獲利，但也考驗珊瑚小島的垃圾處理與用水承載力。",
+        choices: [
+          { l: "遵守島規帶走一次性塑膠並支持本地餐館", dm: -900, dh: 6, dv: 2, dp: 0, dg: 2, r: "輕鬆自在又友善的環礁慢活！" },
+          { l: "記錄居民島污水與淡化設備運作困境", dm: -250, dh: 2, dv: 2, dp: 0, dg: 2, r: "看懂天堂島嶼背後的現實難題。" },
+          { l: "誤訂無合法證照超低價出海船遭半路加價", dm: -3800, dh: -4, dv: -8, dp: 0, dg: 0, r: "被迫在海上多付現金才能回岸。" }
+        ]
+      },
+      {
+        id: "T79", country: "馬爾地夫", region: "環礁", name: "無人島珊瑚淺灘", cat: "danger", x: 302, y: 742,
+        textbook: "環礁海流與孤島風險",
+        desc: "四面無邊際的漸層藍海令人忘我，但漲潮速度快得驚人，島緣突然出現急速往外海推的暗流！",
+        insight: "珊瑚環礁缺口在退漲潮時會產生強勁潮汐流，切勿獨自遠游離開浮潛繩與救生員視線。",
+        choices: [
+          { l: "穿妥救生背心並結伴在淺礁區內浮潛", dm: -600, dh: 4, dv: 6, dp: 0, dg: 2, r: "平安飽覽五彩斑斕的海底花園！" },
+          { l: "隨時關注潮汐時間於漲潮前撤回主島", dm: -300, dh: 2, dv: 4, dp: 0, dg: 1, r: "精準判斷海洋安全。" },
+          { l: "獨自游出環礁邊緣追逐海龜遇強勁退潮流", dm: -400, dh: -28, dv: -12, dp: 0, dg: 0, deathTag: "accident", r: "體力耗盡漂向外海，幸被巡艇救起！" }
+        ]
+      },
+      {
+        id: "T80", country: "馬爾地夫", region: "環礁", name: "舊城清真寺社區", cat: "human", x: 270, y: 710,
+        textbook: "伊斯蘭島規與服裝禮儀",
+        desc: "古老的珊瑚石清真寺訴說著海洋宗教傳播史，居民島上明確規定非指定比基尼海灘禁止裸露泳裝與飲酒。",
+        insight: "馬爾地夫為全體信奉伊斯蘭教的島國，只有在無人渡假島或居民島劃定的 Bikini Beach 才允許穿著泳裝。",
+        choices: [
+          { l: "遵守島規換上長袖外出並安靜參觀古寺", dm: -350, dh: 4, dv: 4, dp: 4, dg: 2, r: "獲得島民熱情招待並拍下珊瑚石工藝！" },
+          { l: "向居民請教伊斯蘭文化與海洋歷史交會", dm: -200, dh: 4, dv: 0, dp: 0, dg: 2, r: "圓滿完成尊重多元文化的收尾。" },
+          { l: "穿泳裝在居民島街頭亂逛並私帶酒精飲料", dm: -3200, dh: -2, dv: -8, dp: -16, dg: 0, r: "違反當地法規遭檢舉沒收與罰鍰！" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 4. 動態身分／年齡／同行／季節數值與提示計算
+    // =========================================================================
+    function resolveTriggerVariants(tr, state) {
+      const g = state.gender;
+      const a = state.age;
+      const grp = state.group;
+      const notes = [];
+      let riskMod = 0;
+
+      // Season effects
+      if (state.season === "monsoon" && (
+        tr.country === "孟加拉" ||
+        ["西高止山","三角洲","東北山區","喜馬拉雅","沿海"].includes(tr.region)
+      )) {
+        notes.push("🌧️ 西南季風雨季：土石流、洪患、風浪與蚊蟲風險顯著上升！");
+        riskMod += 5;
+      } else if (state.season === "hot" && (
+        ["拉賈斯坦","信德省","德里","北方邦","德干高原","旁遮普","南部平原"].includes(tr.region)
+      )) {
+        notes.push("☀️ 北印極端熱季：40–45°C 熱浪警報，正午戶外中暑脫水風險增加！");
+        riskMod += 5;
+      } else if (state.season === "cool" && (
+        ["拉達克","喜馬拉雅","帕羅","廷布","山區","北部山區"].includes(tr.region)
+      )) {
+        notes.push("❄️ 乾涼季高海拔：晴朗能見度佳，但入夜氣溫驟降易失溫！");
+        riskMod += 3;
+      }
+
+      // Gender effects
+      if (g === "f") {
+        if (["T03","T22","T25","T54"].includes(tr.id)) notes.push("👩 女性 × 警覺提醒：優先選擇女性專用空間與明亮主街");
+        if (["T14","T34","T44","T57"].includes(tr.id)) notes.push("👩 女性專屬共鳴：更容易展開當地婦女深度交流（印記 +1）");
+        if (["T35","T80","T47"].includes(tr.id)) notes.push("👩 宗教服裝禮儀：需留意遮肩／頭巾或保守穿著規範");
+      } else if (g === "m") {
+        if (["T08","T16","T25","T56"].includes(tr.id)) notes.push("👨 男性防詐警示：街頭黑市換匯與酒局推銷機率較高");
+        if (["T30","T47"].includes(tr.id)) notes.push("👨 茶館交流優勢：易獲當地商人與長老熱情攀談");
+      } else {
+        if (["T02","T46","T72","T80"].includes(tr.id)) notes.push("🧑 多元性別標記：部分保守區查驗或旅宿需額外確認合規");
+      }
+
+      // Age effects
+      if (a === "youth" && ["T08","T24","T36","T39","T40","T58"].includes(tr.id)) {
+        notes.push("🎒 青年背包客：易因貪便宜或打卡衝動面臨高風險選擇");
+      } else if (a === "mid" && ["T06","T16","T55"].includes(tr.id)) {
+        notes.push("💼 中年財力優勢：識破商業話術加成，但也常成推銷目標");
+      } else if (a === "senior") {
+        if (["T12","T18","T40","T61","T74"].includes(tr.id)) {
+          notes.push("🧓 60+ 樂齡高危警示：高山症／熱浪體力消耗顯著增加！");
+          riskMod += 6;
+        }
+        if (["T11","T14","T47","T53"].includes(tr.id)) {
+          notes.push("🧓 樂齡文化好感：獲當地長輩禮讓與額外款待");
+        }
+      }
+
+      // Group effects
+      if (grp === "solo" && ["T03","T25","T51","T54","T79"].includes(tr.id)) {
+        notes.push("🚶 獨行孤立風險：無旅伴照應，請特別留意人身安全");
+        riskMod += 3;
+      } else if (grp === "duo" && ["T07","T40","T77"].includes(tr.id)) {
+        notes.push("👫 雙人結伴：可互相對帳抓破綻，但需避免拍照／登頂意見衝突");
+      } else if (grp === "kids" && ["T05","T09","T12","T37","T50","T60","T69"].includes(tr.id)) {
+        notes.push("👶 帶兒童家庭：腹瀉、防蚊、走失與動物安全風險加倍");
+        riskMod += 5;
+      } else if (grp === "elder" && ["T05","T12","T18","T21","T37","T61"].includes(tr.id)) {
+        notes.push("👴 帶長輩家庭：重視無障礙如廁、醫療備援與防詐勸阻");
+        riskMod += 5;
+      } else if (grp === "squad" && ["T03","T04","T06","T41","T56","T63"].includes(tr.id)) {
+        notes.push("👥 小型親友團（4–6人）：易被鎖定為高利潤目標，行動須防脫隊");
+      }
+
+      // Vigilance two-way warning
+      if (state.vig < 30 && tr.cat === "scam") {
+        notes.push("⚠️ 戒心過低（<30）：目前非常容易落入詐騙陷阱！");
+      } else if (state.vig > 82 && tr.cat === "human") {
+        notes.push("🛡️ 戒心過高（>82）：過度防備可能錯失友善在地人的溫暖支線");
+      }
+
+      // Build adapted choices (keep clean copies)
+      const choices = tr.choices.map((c, idx) => {
+        let dm = c.dm;
+        let dh = c.dh;
+        let dv = c.dv;
+        let dg = c.dg;
+        let label = c.l;
+
+        // Cost multiplier for group
+        if (dm < 0) dm = Math.round(dm * (GROUPS[grp].costMult || 1));
+        // Risk penalty if risky option in danger season/age
+        if (dh < -8 && riskMod > 0) dh = dh - riskMod;
+        // Insurance protection
+        if (state.items.includes("insurance") && ["T39","T40","T41","T71"].includes(tr.id) && dm < -3000) {
+          dm = Math.round(dm * 0.45);
+          label += "（旅平險減免）";
+        }
+        // Meds protection
+        if (state.items.includes("meds") && ["T09","T18","T40","T50","T69"].includes(tr.id) && dh < 0) {
+          dh = Math.min(-2, dh + 6);
+        }
+        // Gear protection
+        if (state.items.includes("gear") && ["T12","T15","T27","T36","T42"].includes(tr.id) && dh < 0) {
+          dh = Math.min(-2, dh + 5);
+        }
+        // Pouch protection
+        if (state.items.includes("pouch") && tr.cat === "scam" && dm < -3000) {
+          dm = Math.round(dm * 0.65);
+        }
+        // Gender bonus on friendly spots
+        if (g === "f" && ["T14","T34","T44","T57"].includes(tr.id) && idx === 0) {
+          dg += 1;
+        }
+        // Low vigilance scam penalty
+        if (state.vig < 30 && tr.cat === "scam" && dm < 0 && idx === tr.choices.length - 1) {
+          dm = Math.round(dm * 1.25);
+        }
+        return { ...c, l: label, dm, dh, dv, dg };
+      });
+
+      return { notes, choices };
+    }
+
+    // =========================================================================
+    // 5. 跨周目圖鑑 localStorage 管理
+    // =========================================================================
+    function loadAtlas() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { visited: {}, endings: [], deaths: [] };
+    }
+    function saveAtlas(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 6. 遊戲狀態機與核心變數
+    // =========================================================================
+    let atlasData = loadAtlas();
+    let state = {
+      screen: "TITLE_SETUP", // TITLE_SETUP | MAP_EXPLORE | EVENT_MODAL | ENDING
+      mode: "classroom",     // classroom (10 days) | full (24 days)
+      gender: "f",
+      age: "youth",
+      group: "solo",
+      season: "cool",
+      startPort: "T04",
+      items: ["meds", "pouch"],
+      sound: true,
+
+      // Runtime
+      day: 1,
+      maxDays: 10,
+      dailyMoveMax: 320,
+      dailyMoveLeft: 320,
+      currentNodeId: "T01",
+      money: 48000,
+      hp: 100,
+      vig: 50,
+      pass: 95,
+      geo: 0,
+      visitedIds: [],
+      travelLog: [], // [{id, name, day}]
+      flags: {},
+      deathTag: null,
+      scammedCount: 0,
+      humanCount: 0,
+
+      // Map player position (logical 0..1000 x 0..760)
+      px: 935, py: 105,
+      targetX: 935, targetY: 105,
+      targetTriggerId: null,
+      moving: false,
+      transitAnim: null, // {fromX,fromY,toX,toY,icon,t,dur,targetId,days,cost,hp}
+      hoverNode: null,
+      hoverX: 0, hoverY: 0,
+      routeTarget: null,
+      camX: 430, camY: 360, zoom: 1.05,
+      filter: "all",
+      showLegend: true,
+
+      // Overlays
+      showAtlas: false,
+      showTextbook: false,
+      textbookTab: 0
+    };
+
+    const keysDown = {};
+    let mapCanvas = null;
+    let mapCtx = null;
+    let mapAnimId = null;
+    let mapParticles = [];
+    let mapDragging = false;
+    let dragStartX = 0, dragStartY = 0;
+    let dragMoved = false;
+
+    function initParticles() {
+      mapParticles = [];
+      for (let i = 0; i < 65; i++) {
+        mapParticles.push({
+          x: Math.random() * 1000,
+          y: Math.random() * 760,
+          vx: 0, vy: 0,
+          len: 8 + Math.random() * 14,
+          alpha: 0.25 + Math.random() * 0.45
+        });
+      }
+    }
+    initParticles();
+
+    // =========================================================================
+    // 7. 繪製動態內嵌 SVG 情境插畫
+    // =========================================================================
+    function buildSceneSVG(tr, season) {
+      const sky = season === "monsoon" ? "#4b607f" : season === "hot" ? "#e09f56" : "#6c8ebf";
+      const accent = CAT_META[tr.cat]?.color || "#2e4073";
+      const isMountain = ["拉達克","喜馬拉雅","加德滿都","波卡拉","北部山區","帕羅","廷布"].includes(tr.region);
+      const isOcean = ["馬爾地夫","斯里蘭卡"].includes(tr.country) || ["西岸","沿海"].includes(tr.region);
+      const isDesert = tr.region === "拉賈斯坦" || tr.region === "信德省";
+
+      let content = "";
+      if (isMountain) {
+        content = `
+          <polygon points="0,150 90,50 180,120 265,38 355,115 445,58 560,150" fill="#2e4073" opacity="0.5"/>
+          <polygon points="265,38 296,68 265,64 236,74" fill="#fdfaf2" opacity="0.92"/>
+          <polygon points="90,50 112,72 90,70 70,78" fill="#fdfaf2" opacity="0.88"/>
+          <polygon points="445,58 470,82 444,78 424,86" fill="#fdfaf2" opacity="0.88"/>`;
+      } else if (isOcean) {
+        content = `
+          <rect x="0" y="96" width="560" height="64" fill="#1b365d" opacity="0.82"/>
+          <path d="M0,112 Q70,104 140,112 T280,112 T420,112 T560,112" stroke="#fdfaf2" stroke-width="2" fill="none" opacity="0.6"/>
+          <circle cx="430" cy="48" r="24" fill="#e09f56" opacity="0.85"/>
+          <path d="M120,100 Q175,86 240,100 Z" fill="#2d6a4f"/>`;
+      } else if (isDesert) {
+        content = `
+          <path d="M0,125 Q140,86 280,120 T560,105 L560,160 L0,160 Z" fill="#d9a05b"/>
+          <path d="M0,138 Q180,110 360,136 T560,125 L560,160 L0,160 Z" fill="#b86b00" opacity="0.55"/>
+          <circle cx="465" cy="44" r="26" fill="#c9561e" opacity="0.8"/>`;
+      } else {
+        content = `
+          <rect x="0" y="112" width="560" height="48" fill="#1b365d" opacity="0.45"/>
+          <path d="M160,115 L182,58 L204,115 Z" fill="#241e18" opacity="0.8"/>
+          <path d="M240,115 L240,92 Q278,60 316,92 L316,115 Z" fill="#241e18" opacity="0.78"/>
+          <circle cx="440" cy="46" r="22" fill="#e09f56" opacity="0.85"/>`;
+      }
+
+      const rainLines = season === "monsoon"
+        ? `<g stroke="#fdfaf2" stroke-width="1.2" opacity="0.45">
+            <line x1="60" y1="10" x2="45" y2="55"/><line x1="160" y1="20" x2="145" y2="65"/>
+            <line x1="290" y1="15" x2="275" y2="60"/><line x1="410" y1="22" x2="395" y2="67"/>
+           </g>`
+        : "";
+
+      return `<svg viewBox="0 0 560 155" class="w-full h-32 sm:h-40 rounded-xl border border-[var(--edge)]" style="background:${sky}22">
+        <rect width="560" height="155" fill="${sky}" opacity="0.32"/>
+        ${content}
+        ${rainLines}
+        <rect x="12" y="12" width="76" height="24" rx="12" fill="${accent}"/>
+        <text x="50" y="28" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">${tr.id} · ${CAT_META[tr.cat]?.label}</text>
+      </svg>`;
+    }
+
+    // =========================================================================
+    // 8. Canvas 2D 地圖渲染引擎
+    // =========================================================================
+    function startMapLoop() {
+      if (mapAnimId) cancelAnimationFrame(mapAnimId);
+      let lastTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        if (state.screen === "MAP_EXPLORE" && mapCanvas && mapCtx) {
+          updateMovement(dt);
+          drawMap(now / 1000, dt);
+        }
+        mapAnimId = requestAnimationFrame(tick);
+      };
+      mapAnimId = requestAnimationFrame(tick);
+    }
+
+    function updateMovement(dt) {
+      let movedByKey = false;
+      const speed = 170;
+      let dx = 0, dy = 0;
+      if (keysDown["ArrowUp"] || keysDown["KeyW"]) dy -= 1;
+      if (keysDown["ArrowDown"] || keysDown["KeyS"]) dy += 1;
+      if (keysDown["ArrowLeft"] || keysDown["KeyA"]) dx -= 1;
+      if (keysDown["ArrowRight"] || keysDown["KeyD"]) dx += 1;
+      if (dx !== 0 || dy !== 0) {
+        movedByKey = true;
+        const panLen = Math.hypot(dx, dy);
+        state.camX += (dx / panLen) * speed * dt / Math.max(0.65, state.zoom);
+        state.camY += (dy / panLen) * speed * dt / Math.max(0.65, state.zoom);
+      }
+      // Move animation for multi-day transit
+      if (state.transitAnim) {
+        const ta = state.transitAnim;
+        ta.t += dt / ta.dur;
+        const p = Math.min(1, ta.t);
+        state.px = ta.fromX + (ta.toX - ta.fromX) * p;
+        state.py = ta.fromY + (ta.toY - ta.fromY) * p;
+        state.camX += (state.px - state.camX) * 0.1;
+        state.camY += (state.py - state.camY) * 0.1;
+        if (p >= 1) {
+          state.transitAnim = null;
+          state.currentNodeId = ta.targetId;
+          state.day += ta.days;
+          state.money -= ta.cost;
+          state.hp = Math.max(0, Math.min(100, state.hp + ta.hp));
+          state.dailyMoveMax = getDailyQuotaMax(state);
+          state.dailyMoveLeft = ta.days > 0 ? state.dailyMoveMax : Math.max(0, state.dailyMoveLeft - ta.effCost);
+          triggerEvent(ta.targetId);
+        }
+        return;
+      }
+
+      if (!movedByKey && state.moving) {
+        const tx = state.targetX - state.px;
+        const ty = state.targetY - state.py;
+        const dist = Math.hypot(tx, ty);
+        const autoSpeed = 240;
+        if (dist <= autoSpeed * dt + 2) {
+          state.px = state.targetX;
+          state.py = state.targetY;
+          state.moving = false;
+          if (state.targetTriggerId) {
+            const tid = state.targetTriggerId;
+            state.targetTriggerId = null;
+            openRoutePlanner(tid);
+          }
+        } else {
+          state.px += (tx / dist) * autoSpeed * dt;
+          state.py += (ty / dist) * autoSpeed * dt;
+          state.camX += (state.px - state.camX) * 0.08;
+          state.camY += (state.py - state.camY) * 0.08;
+        }
+      }
+    }
+
+    function drawMap(timeSec, dt) {
+      const rect = mapCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(320, rect.width);
+      const ch = Math.max(320, rect.height);
+      if (mapCanvas.width !== Math.round(cw * dpr) || mapCanvas.height !== Math.round(ch * dpr)) {
+        mapCanvas.width = Math.round(cw * dpr);
+        mapCanvas.height = Math.round(ch * dpr);
+      }
+
+      const ctx = mapCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // Ocean background
+      const grad = ctx.createLinearGradient(0, 0, 0, ch);
+      grad.addColorStop(0, "#1b365d");
+      grad.addColorStop(1, "#102440");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Camera transform
+      ctx.translate(cw / 2, ch / 2);
+      ctx.scale(state.zoom, state.zoom);
+      ctx.translate(-state.camX, -state.camY);
+
+      // Subtle latitude/longitude grid
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= 1000; gx += 100) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 760); ctx.stroke();
+      }
+      for (let gy = 0; gy <= 760; gy += 100) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1000, gy); ctx.stroke();
+      }
+
+      // South Asia Mainland Silhouette (simplified geographic polygon)
+      ctx.save();
+      ctx.fillStyle = "#f2e7cf";
+      ctx.strokeStyle = "#8c7a5b";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(115, 360);
+      ctx.lineTo(132, 270);
+      ctx.lineTo(190, 175);
+      ctx.lineTo(250, 72);
+      ctx.lineTo(340, 68);
+      ctx.lineTo(435, 118);
+      ctx.lineTo(505, 180);
+      ctx.lineTo(610, 200);
+      ctx.lineTo(715, 225);
+      ctx.lineTo(725, 330);
+      ctx.lineTo(690, 445);
+      ctx.lineTo(655, 448);
+      ctx.lineTo(620, 425);
+      ctx.lineTo(575, 420);
+      ctx.lineTo(485, 515);
+      ctx.lineTo(425, 625);
+      ctx.lineTo(375, 668);
+      ctx.lineTo(328, 635);
+      ctx.lineTo(290, 520);
+      ctx.lineTo(245, 415);
+      ctx.lineTo(185, 378);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sri Lanka
+      ctx.beginPath();
+      ctx.ellipse(456, 672, 34, 48, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Maldives atoll chain
+      ctx.fillStyle = "#d4c39c";
+      [[296,704],[308,722],[284,728],[302,742],[270,710]].forEach(([mx,my]) => {
+        ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+
+      // Taiwan entry marker box (northeast)
+      ctx.fillStyle = "#e8dac0";
+      ctx.strokeStyle = "#b86b00";
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.roundRect(890, 72, 92, 62, 10);
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#241e18";
+      ctx.font = "bold 12px 'Noto Sans TC'";
+      ctx.textAlign = "center";
+      ctx.fillText("桃園起飛", 936, 98);
+      ctx.font = "10px 'Noto Sans TC'";
+      ctx.fillText("出發／返台", 936, 122);
+
+      // Thar Desert zone
+      ctx.fillStyle = "rgba(217, 160, 91, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(245, 305, 58, 48, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8a5a18";
+      ctx.font = "10px 'Noto Sans TC'";
+      ctx.fillText("塔爾沙漠", 245, 308);
+
+      // Deccan Plateau texture
+      ctx.fillStyle = "rgba(184, 148, 102, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(370, 485, 78, 92, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#6e5638";
+      ctx.fillText("德干高原", 370, 495);
+
+      // Major Rivers
+      ctx.strokeStyle = "rgba(27, 54, 93, 0.55)";
+      ctx.lineWidth = 2.4;
+      // Indus
+      ctx.beginPath();
+      ctx.moveTo(295, 95); ctx.quadraticCurveTo(235, 195, 175, 345);
+      ctx.stroke();
+      // Ganga
+      ctx.beginPath();
+      ctx.moveTo(355, 180); ctx.quadraticCurveTo(445, 290, 625, 395);
+      ctx.stroke();
+      // Brahmaputra
+      ctx.beginPath();
+      ctx.moveTo(580, 195); ctx.quadraticCurveTo(645, 285, 625, 395);
+      ctx.stroke();
+
+      // Himalayas ridge hatching
+      ctx.strokeStyle = "#5c4c3a";
+      ctx.lineWidth = 2;
+      [[300,110],[350,130],[410,165],[475,205],[545,220],[620,230]].forEach(([hx,hy]) => {
+        ctx.beginPath();
+        ctx.moveTo(hx - 14, hy + 8);
+        ctx.lineTo(hx, hy - 10);
+        ctx.lineTo(hx + 14, hy + 8);
+        ctx.stroke();
+      });
+
+      // Country labels
+      ctx.fillStyle = "rgba(36,30,24,0.68)";
+      ctx.font = "bold 14px 'Noto Serif TC'";
+      ctx.fillText("印度", 410, 390);
+      ctx.fillText("巴基斯坦", 225, 260);
+      ctx.fillText("尼泊爾", 522, 232);
+      ctx.fillText("不丹", 630, 236);
+      ctx.fillText("孟加拉", 638, 378);
+      ctx.fillText("斯里蘭卡", 456, 728);
+      ctx.fillText("馬爾地夫", 296, 755);
+
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.font = "12px 'Noto Serif TC'";
+      ctx.fillText("阿拉伯海", 125, 520);
+      ctx.fillText("孟加拉灣", 625, 565);
+      ctx.fillText("印度洋", 310, 665);
+
+      // Season dynamic weather overlays
+      if (state.season === "hot") {
+        const pulse = 0.16 + 0.08 * Math.sin(timeSec * 2.5);
+        ctx.fillStyle = `rgba(201, 86, 30, ${pulse})`;
+        ctx.beginPath();
+        ctx.ellipse(380, 290, 145, 78, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (state.season === "monsoon") {
+        // Cyclone swirl in Bay of Bengal
+        ctx.save();
+        ctx.translate(640, 505);
+        ctx.rotate(timeSec * 1.4);
+        ctx.strokeStyle = "rgba(255,255,255,0.4)";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Travel Polyline
+      if (state.travelLog.length > 0) {
+        ctx.strokeStyle = "rgba(201, 86, 30, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        const first = TRIGGERS.find(t => t.id === state.travelLog[0].id);
+        if (first) ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < state.travelLog.length; i++) {
+          const tt = TRIGGERS.find(t => t.id === state.travelLog[i].id);
+          if (tt) ctx.lineTo(tt.x, tt.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Daily Movement Reach Ring (每日陸路可達範圍光環)
+      const curTr = TRIGGERS.find(t => t.id === state.currentNodeId);
+      if (curTr && curTr.id !== "T01") {
+        // Approx logical pixels per km (~0.19 px/km on south asia map)
+        const reachPx = Math.max(18, state.dailyMoveLeft * 0.19);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(state.px, state.py, reachPx, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(45, 106, 79, 0.10)";
+        ctx.fill();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = "rgba(45, 106, 79, 0.78)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#2d6a4f";
+        ctx.font = "bold 10px 'Noto Sans TC'";
+        ctx.textAlign = "center";
+        ctx.fillText(`今日可達 ${state.dailyMoveLeft} km`, state.px, state.py - reachPx - 6);
+        ctx.restore();
+      }
+
+      // Render 80 Trigger Nodes (with Reachability & Hub Icons)
+      const f = state.filter;
+      for (const tr of TRIGGERS) {
+        const visited = state.visitedIds.includes(tr.id);
+        if (f === "unvisited" && visited) continue;
+        if (f === "danger" && tr.cat !== "danger") continue;
+        if (f === "scam" && tr.cat !== "scam") continue;
+        if (f === "econ" && tr.cat !== "econ") continue;
+        if (f === "nature" && tr.cat !== "nature" && tr.cat !== "human") continue;
+
+        const meta = CAT_META[tr.cat] || CAT_META.human;
+        let reachableToday = false;
+        if (curTr && tr.id !== curTr.id) {
+          const d = haversineKm(curTr, tr) * getTerrainMult(curTr, tr, state.season);
+          reachableToday = (getLandmass(curTr) === getLandmass(tr)) && d <= state.dailyMoveLeft;
+        }
+        const isAirport = AIRPORT_HUBS.has(tr.id);
+        const isPort = PORT_HUBS.has(tr.id);
+
+        ctx.save();
+        ctx.globalAlpha = (visited || tr.id === state.currentNodeId || reachableToday || isAirport) ? 1 : 0.48;
+
+        // Highlight ring for today-reachable nodes
+        if (!visited && reachableToday) {
+          ctx.strokeStyle = "#2d6a4f";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(tr.x, tr.y, 10.5, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        ctx.fillStyle = visited ? "#2d6a4f" : meta.color;
+        ctx.strokeStyle = "#fdfaf2";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, visited ? 6.5 : 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (visited) {
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 8px sans-serif";
+          ctx.fillText("✓", tr.x, tr.y + 3);
+        }
+
+        // Hub mini badges
+        if (isAirport) {
+          ctx.fillStyle = "#1b365d";
+          ctx.font = "bold 9px sans-serif";
+          ctx.fillText("✈", tr.x + 10, tr.y - 6);
+        } else if (isPort) {
+          ctx.fillStyle = "#1b365d";
+          ctx.font = "bold 9px sans-serif";
+          ctx.fillText("⚓", tr.x + 10, tr.y + 9);
+        }
+
+        // Show node label when zoomed in
+        if (state.zoom >= 1.45 || tr.id === state.currentNodeId) {
+          ctx.fillStyle = "#241e18";
+          ctx.font = "bold 9px 'Noto Sans TC'";
+          ctx.fillText(tr.name.slice(0, 7), tr.x, tr.y - 10);
+        }
+        ctx.restore();
+      }
+
+      // Draw Transit Line animation if moving
+      if (state.transitAnim) {
+        const ta = state.transitAnim;
+        ctx.save();
+        ctx.strokeStyle = "#c9561e";
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(ta.fromX, ta.fromY); ctx.lineTo(ta.toX, ta.toY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(ta.icon, state.px, state.py - 12);
+        ctx.restore();
+      }
+
+      // Draw Player Avatar
+      ctx.save();
+      ctx.translate(state.px, state.py);
+      const bob = Math.sin(timeSec * 5) * 2;
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath(); ctx.ellipse(0, 6, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#c9561e";
+      ctx.strokeStyle = "#fdfaf2";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, -4 + bob, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("旅", 0, -0.5 + bob);
+      ctx.restore();
+
+      // End camera transform before drawing fixed screen-space HUD (scale bar)
+      ctx.restore();
+
+      // Fixed Screen-Space Scale Bar (0 - 300 - 600 km)
+      const bar300Px = 300 * 0.19 * state.zoom;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "rgba(253, 250, 242, 0.88)";
+      ctx.strokeStyle = "#ccb996";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(14, ch - 48, bar300Px * 2 + 24, 34, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#241e18";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(26, ch - 26); ctx.lineTo(26 + bar300Px * 2, ch - 26); ctx.stroke();
+      ctx.fillStyle = "#241e18";
+      ctx.font = "bold 9px 'Noto Sans TC'";
+      ctx.textAlign = "center";
+      ctx.fillText("0", 26, ch - 34);
+      ctx.fillText("300 km", 26 + bar300Px, ch - 34);
+      ctx.fillText("600 km", 26 + bar300Px * 2, ch - 34);
+      ctx.restore();
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const rect = mapCanvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const wx = (sx - rect.width / 2) / state.zoom + state.camX;
+      const wy = (sy - rect.height / 2) / state.zoom + state.camY;
+      return { wx, wy };
+    }
+
+    function bindMapEvents() {
+      mapCanvas = document.getElementById("map-canvas");
+      if (!mapCanvas) return;
+      mapCtx = mapCanvas.getContext("2d");
+
+      mapCanvas.addEventListener("pointerdown", (e) => {
+        mapDragging = true;
+        dragMoved = false;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        mapCanvas.setPointerCapture(e.pointerId);
+      });
+      mapCanvas.addEventListener("pointermove", (e) => {
+        if (mapDragging) {
+          const dx = e.clientX - dragStartX;
+          const dy = e.clientY - dragStartY;
+          if (Math.hypot(dx, dy) > 6) dragMoved = true;
+          state.camX -= dx / state.zoom;
+          state.camY -= dy / state.zoom;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+        } else {
+          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+          let hit = null, minD = 18 / state.zoom;
+          for (const tr of TRIGGERS) {
+            const d = Math.hypot(wx - tr.x, wy - tr.y);
+            if (d < minD) { minD = d; hit = tr; }
+          }
+          if (hit !== state.hoverNode) {
+            state.hoverNode = hit;
+            state.hoverX = e.clientX;
+            state.hoverY = e.clientY;
+            updateHoverTooltip();
+          }
+        }
+      });
+      mapCanvas.addEventListener("pointerup", (e) => {
+        if (!mapDragging) return;
+        mapDragging = false;
+        if (!dragMoved) {
+          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+          let hit = null;
+          let minD = 22 / state.zoom;
+          for (const tr of TRIGGERS) {
+            const d = Math.hypot(wx - tr.x, wy - tr.y);
+            if (d < minD) { minD = d; hit = tr; }
+          }
+          SFX.step();
+          if (hit) {
+            openRoutePlanner(hit.id);
+          }
+        }
+      });
+      mapCanvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        state.zoom = Math.max(0.65, Math.min(2.6, state.zoom * factor));
+      }, { passive: false });
+    }
+
+    // =========================================================================
+    // 9. 事件觸發、行程規劃、迷你遊戲與結局判定
+    // =========================================================================
+    function updateHoverTooltip() {
+      const tip = document.getElementById("map-tooltip");
+      if (!tip) return;
+      const tr = state.hoverNode;
+      if (!tr || state.screen !== "MAP_EXPLORE") { tip.style.display = "none"; return; }
+      const cur = TRIGGERS.find(t => t.id === state.currentNodeId);
+      const info = cur ? computeRouteOptions(cur, tr, state) : { distKm: 0, effKm: 0, opts: [] };
+      const status = tr.id === state.currentNodeId ? "目前位置"
+        : info.opts.some(o => o.type === "land") ? "✓ 今日可直達"
+        : info.opts.some(o => o.type === "flight") ? "✈ 可搭機／轉機"
+        : info.opts.some(o => o.type === "ferry") ? "⛴ 港口跨海渡輪"
+        : "🔒 超出單日距離";
+      tip.style.display = "block";
+      tip.style.left = Math.min(window.innerWidth - 220, state.hoverX + 14) + "px";
+      tip.style.top = Math.max(60, state.hoverY - 12) + "px";
+      tip.innerHTML = `<div class="font-bold">${tr.id} ${tr.name}</div>
+        <div class="opacity-80">${tr.country} · ${tr.region} ${AIRPORT_HUBS.has(tr.id)?"· ✈機場":""}${PORT_HUBS.has(tr.id)?"· ⚓港口":""}</div>
+        <div class="mt-0.5 font-bold text-[var(--orange)]">直線 ${info.distKm} km（等效 ${info.effKm} km） · ${status}</div>`;
+    }
+
+    function openRoutePlanner(targetId) {
+      if (state.transitAnim) return;
+      if (targetId === state.currentNodeId) {
+        triggerEvent(targetId);
+        return;
+      }
+      state.routeTarget = TRIGGERS.find(t => t.id === targetId) || null;
+      render();
+    }
+
+    function restOvernight(comfortable) {
+      if (state.day >= state.maxDays) { finishEnding("safe"); return; }
+      const cost = Math.round((comfortable ? 2200 : 600) * GROUPS[state.group].costMult);
+      const heal = comfortable ? 18 : 6;
+      state.day += 1;
+      state.money -= cost;
+      state.hp = Math.min(100, state.hp + heal);
+      state.dailyMoveMax = getDailyQuotaMax(state);
+      state.dailyMoveLeft = state.dailyMoveMax;
+      SFX.good();
+      render();
+    }
+
+    function startTransit(optIdx) {
+      const fromTr = TRIGGERS.find(t => t.id === state.currentNodeId);
+      const toTr = state.routeTarget;
+      if (!fromTr || !toTr) return;
+      const plan = computeRouteOptions(fromTr, toTr, state);
+      const opt = plan.opts[optIdx];
+      if (!opt || !opt.ok) return;
+      state.routeTarget = null;
+      state.transitAnim = {
+        fromX: fromTr.x, fromY: fromTr.y, toX: toTr.x, toY: toTr.y,
+        icon: opt.icon, t: 0, dur: opt.days > 0 ? 1.15 : 0.45,
+        targetId: toTr.id, days: opt.days, cost: opt.cost, hp: opt.hp, effCost: opt.effCost || 0
+      };
+      SFX.step();
+      render();
+    }
+
+    function startTrip() {
+      const aMeta = AGES[state.age];
+      let gearCost = 0;
+      state.items.forEach(id => {
+        const it = GEAR_ITEMS.find(g => g.id === id);
+        if (it) gearCost += it.cost;
+      });
+      state.maxDays = state.mode === "classroom" ? 10 : 24;
+      state.day = 1;
+      state.dailyMoveMax = getDailyQuotaMax(state);
+      state.dailyMoveLeft = state.dailyMoveMax;
+      state.currentNodeId = "T01";
+      state.routeTarget = null;
+      state.transitAnim = null;
+      state.money = Math.max(12000, aMeta.money - gearCost);
+      state.hp = aMeta.hp;
+      state.vig = aMeta.vig + (GROUPS[state.group].vigMod || 0);
+      state.pass = 95;
+      state.geo = 0;
+      state.visitedIds = [];
+      state.travelLog = [];
+      state.flags = {};
+      state.deathTag = null;
+      state.scammedCount = 0;
+      state.humanCount = 0;
+      state.px = 935; state.py = 105;
+      state.camX = 460; state.camY = 360;
+      state.zoom = 0.95;
+      SFX.arrive();
+      triggerEvent("T01");
+    }
+
+    function triggerEvent(id) {
+      const tr = TRIGGERS.find(t => t.id === id);
+      if (!tr) return;
+      state.activeTrigger = tr;
+      state.activeResolved = resolveTriggerVariants(tr, state);
+      state.outcome = null;
+      state.miniGameDone = !tr.miniGame;
+      state.miniGameResult = null;
+      state.screen = "EVENT_MODAL";
+      SFX.arrive();
+      render();
+    }
+
+    function applyChoice(idx) {
+      const tr = state.activeTrigger;
+      const ch = state.activeResolved.choices[idx];
+      if (!tr || !ch) return;
+
+      state.money += ch.dm;
+      state.hp = Math.max(0, Math.min(100, state.hp + ch.dh));
+      state.vig = Math.max(0, Math.min(100, state.vig + ch.dv));
+      state.pass = Math.max(0, Math.min(100, state.pass + ch.dp));
+      state.geo += ch.dg;
+      if (ch.flag) state.flags[ch.flag] = true;
+      if (ch.deathTag && state.hp <= 25) state.deathTag = ch.deathTag;
+      if (tr.cat === "scam" && ch.dm <= -3000) state.scammedCount++;
+      if (tr.cat === "human") state.humanCount++;
+
+      // Record visited
+      if (!state.visitedIds.includes(tr.id)) {
+        state.visitedIds.push(tr.id);
+        state.travelLog.push({ id: tr.id, name: tr.name, day: state.day });
+        atlasData.visited[tr.id] = { count: (atlasData.visited[tr.id]?.count || 0) + 1 };
+        saveAtlas(atlasData);
+      }
+
+      if (ch.dh <= -18 || ch.dm <= -6000) SFX.danger();
+      else if (ch.dm < -2000 && tr.cat === "scam") SFX.scam();
+      else SFX.good();
+
+      state.outcome = { ch, insight: tr.insight };
+      render();
+    }
+
+    function closeEventAndProceed() {
+      const justFinished = state.activeTrigger?.id;
+      state.activeTrigger = null;
+      state.outcome = null;
+
+      // Advance day (except T01 jumps to startPort)
+      if (justFinished === "T01") {
+        const sp = TRIGGERS.find(t => t.id === state.startPort) || TRIGGERS[3];
+        state.currentNodeId = sp.id;
+        state.px = sp.x; state.py = sp.y;
+        state.camX = sp.x; state.camY = sp.y;
+        state.zoom = 1.15;
+        state.dailyMoveMax = getDailyQuotaMax(state);
+        state.dailyMoveLeft = state.dailyMoveMax;
+        state.screen = "MAP_EXPLORE";
+        render();
+        return;
+      }
+
+      // Crisis check
+      if (state.hp <= 0) {
+        finishEnding(state.deathTag || "accident");
+        return;
+      }
+      if (state.pass <= 0) {
+        finishEnding("visa");
+        return;
+      }
+      if (state.money < -5000) {
+        finishEnding("broke");
+        return;
+      }
+      if (state.day > state.maxDays) {
+        finishEnding("safe");
+        return;
+      }
+
+      state.screen = "MAP_EXPLORE";
+      render();
+    }
+
+    function finishEnding(reason) {
+      SFX.ending();
+      let title = "平安返台背包客", badge = "🟢", desc = "你成功探索了南亞多元風貌，帶著滿滿回憶與田野知識平安回到桃園機場！", type = "safe";
+
+      if (reason === "altitude") {
+        title = "高山症肺水腫／失溫"; badge = "🔴"; type = "death";
+        desc = "在喜馬拉雅高海拔急升未能及時下撤，導致嚴重高山症危機。提醒：海拔不適時「立即下降」是唯一確定解藥。";
+      } else if (reason === "heat") {
+        title = "極端熱浪與脫水休克"; badge = "🔴"; type = "death";
+        desc = "在北印熱季／塔爾沙漠忽略了正午高溫與補水警訊，發生熱衰竭昏厥。";
+      } else if (reason === "flood") {
+        title = "季風洪災／氣旋風暴潮"; badge = "🔴"; type = "death";
+        desc = "在雨季強降雨或風暴潮警報下錯估撤離方向，不幸遭大自然威力重創。";
+      } else if (reason === "border") {
+        title = "邊境衝突／違法管制區危機"; badge = "🔴"; type = "death";
+        desc = "誤闖喀什米爾等敏感管制邊境且未持有效許可，遭武裝檢查哨攔查中斷行程。";
+      } else if (reason === "accident") {
+        title = "旅遊安全意外"; badge = "🔴"; type = "death";
+        desc = "因假酒、離岸流、超載渡輪或惡劣山路車禍導致嚴重傷亡，遺憾結束旅程。";
+      } else if (reason === "broke") {
+        title = "身無分文滯留記"; badge = "🟠"; type = "fail";
+        desc = "連環詐騙與額外開銷掏空旅費，最終仰賴親友越洋匯款與駐印度代表處協助順利遣返。";
+      } else if (reason === "visa") {
+        title = "簽證逾期黑名單"; badge = "🟠"; type = "fail";
+        desc = "證件合規度跌破底線，遭移民局罰款並驅逐出境。";
+      } else {
+        if (state.geo >= 16) { title = "南亞地理田野大師"; badge = "🏆"; desc = "驚人的探索深度與地理洞察力，你完美將高中課本知識化作真實行動！"; }
+        else if (state.humanCount >= 4 && state.vig >= 30 && state.vig <= 82) { title = "深度紀實旅人"; badge = "✨"; desc = "保持絕佳戒心平衡，既避開陷阱又收穫了許多珍貴的在地人情與人文故事。"; }
+        else if (state.scammedCount === 0 && state.money >= 25000) { title = "零失誤精算旅人"; badge = "💎"; desc = "全程未被詐騙且預算管理完美，堪稱南亞背包客模範生！"; }
+      }
+
+      if (type === "death") {
+        if (!atlasData.deaths.includes(title)) atlasData.deaths.push(title);
+      } else {
+        if (!atlasData.endings.includes(title)) atlasData.endings.push(title);
+      }
+      saveAtlas(atlasData);
+
+      state.endingInfo = { title, badge, desc, type };
+      state.screen = "ENDING";
+      render();
+    }
+
+    // 推薦下一站（優先挑選今日陸路可達且未造訪的最近景點）
+    function recommendNext() {
+      const curTr = TRIGGERS.find(t => t.id === state.currentNodeId);
+      if (!curTr) return;
+      const unvisited = TRIGGERS.filter(t => t.id !== "T01" && !state.visitedIds.includes(t.id));
+      if (unvisited.length === 0) {
+        finishEnding("safe");
+        return;
+      }
+      const candidates = unvisited.map(tr => {
+        const plan = computeRouteOptions(curTr, tr, state);
+        const canLandToday = plan.opts.some(o => o.type === "land" && o.ok);
+        const canReachOk = plan.opts.some(o => o.ok);
+        return { tr, plan, canLandToday, canReachOk };
+      });
+      candidates.sort((a, b) => {
+        if (a.canLandToday !== b.canLandToday) return a.canLandToday ? -1 : 1;
+        if (a.canReachOk !== b.canReachOk) return a.canReachOk ? -1 : 1;
+        return a.plan.distKm - b.plan.distKm;
+      });
+      const best = candidates[0].tr;
+      state.camX = best.x;
+      state.camY = best.y;
+      SFX.arrive();
+      openRoutePlanner(best.id);
+    }
+
+    // 繪製地圖路線規劃視窗（整合陸路配額、火車、航班與渡輪選項）
+    function renderRoutePlannerModal() {
+      if (!state.routeTarget || state.screen !== "MAP_EXPLORE") return "";
+      const fromTr = TRIGGERS.find(t => t.id === state.currentNodeId);
+      const toTr = state.routeTarget;
+      if (!fromTr || !toTr) return "";
+      const plan = computeRouteOptions(fromTr, toTr, state);
+      const nearestHub = findNearestAirport(fromTr);
+      const targetHub = findNearestAirport(toTr);
+      const visited = state.visitedIds.includes(toTr.id);
+      const meta = CAT_META[toTr.cat] || CAT_META.human;
+
+      let blockMsg = "";
+      if (plan.opts.length === 0) {
+        if (plan.isLocLock) {
+          blockMsg = "印巴克什米爾控制線（LoC）屬軍事管制禁區，禁止陸路直接跨越。請先繞道至機場樞紐轉進。";
+        } else if (plan.isIslandCrossing) {
+          blockMsg = "跨海島嶼往返須由機場樞紐（✈）搭機，或由港口樞紐（⚓）搭乘渡輪。";
+        } else if (plan.isBhutanBorder) {
+          blockMsg = "不丹邊境實施嚴格管制，須由機場樞紐（✈）飛往帕羅機場（T71）出入。";
+        } else {
+          blockMsg = "目前地點超出單日陸路配額且不在機場樞紐，建議就地過夜補充配額，或先移動至鄰近機場樞紐。";
+        }
+      }
+
+      return `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/55 backdrop-blur-sm fade-in">
+          <div class="atlas-card w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-5 space-y-3.5 text-sm">
+            <div class="flex items-start justify-between gap-2 border-b border-[var(--edge)] pb-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold mb-1">
+                  <span class="px-2 py-0.5 rounded text-white" style="background:${meta.color}">${toTr.id} · ${meta.label}</span>
+                  ${visited ? `<span class="px-2 py-0.5 rounded bg-[#eef7f2] text-[var(--green)] border border-[var(--green)]">✓ 已探索</span>` : ""}
+                  ${AIRPORT_HUBS.has(toTr.id) ? `<span class="px-2 py-0.5 rounded atlas-sub">✈ 機場樞紐</span>` : ""}
+                  ${PORT_HUBS.has(toTr.id) ? `<span class="px-2 py-0.5 rounded atlas-sub">⚓ 港口樞紐</span>` : ""}
+                </div>
+                <h3 class="font-serif-tc text-lg font-black text-[var(--ocean)]">${toTr.country}・${toTr.name}</h3>
+                <div class="text-xs opacity-75">${toTr.region} · 課本單元：${toTr.textbook}</div>
+              </div>
+              <button id="close-route" class="px-2 py-1 rounded hover:bg-black/10 font-bold" aria-label="關閉行程規劃">✕</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg atlas-sub">
+                <div class="opacity-70">直線距離</div>
+                <div class="font-bold">${plan.distKm} km</div>
+              </div>
+              <div class="p-2 rounded-lg atlas-sub">
+                <div class="opacity-70">地形／季節係數</div>
+                <div class="font-bold">×${plan.mult.toFixed(1)}</div>
+              </div>
+              <div class="p-2 rounded-lg atlas-sub">
+                <div class="opacity-70">等效里程</div>
+                <div class="font-bold text-[var(--orange)]">${plan.effKm} km</div>
+              </div>
+            </div>
+
+            <div class="text-xs opacity-80">
+              起點：<b>${fromTr.name}</b> → 終點：<b>${toTr.name}</b>（今日剩餘配額：<b>${state.dailyMoveLeft} km</b>｜剩餘天數：<b>${Math.max(0, state.maxDays - state.day)} 天</b>）
+            </div>
+
+            ${plan.opts.length > 0 ? `
+              <div class="space-y-2">
+                ${plan.opts.map((opt, idx) => {
+                  const overBudget = opt.cost > state.money;
+                  return `<button data-route-opt="${idx}" ${opt.ok ? "" : "disabled"} class="w-full p-3 rounded-xl border-2 text-left transition-all ${opt.ok ? "border-[var(--edge)] bg-white hover:border-[var(--orange)]" : "border-[var(--edge)] bg-black/5 opacity-55 cursor-not-allowed"}">
+                    <div class="flex items-center justify-between gap-2 font-bold text-sm">
+                      <span>${opt.icon} ${opt.label}</span>
+                      <span class="text-[var(--orange)] whitespace-nowrap">NT$${opt.cost.toLocaleString()}</span>
+                    </div>
+                    <div class="text-xs opacity-80 mt-1">${opt.desc}</div>
+                    <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px] font-bold">
+                      <span class="px-2 py-0.5 rounded atlas-sub">${opt.days === 0 ? "當天直達" : `+${opt.days} 天`}</span>
+                      ${opt.hp !== 0 ? `<span class="px-2 py-0.5 rounded atlas-sub">HP ${opt.hp}</span>` : ""}
+                      ${!opt.ok ? `<span class="px-2 py-0.5 rounded bg-[#fdf0ef] text-[var(--brick)]">剩餘天數不足</span>` : ""}
+                      ${overBudget && opt.ok ? `<span class="px-2 py-0.5 rounded bg-[#fff6eb] text-[var(--orange)]">超過現金（將透支）</span>` : ""}
+                    </div>
+                  </button>`;
+                }).join("")}
+              </div>
+            ` : `
+              <div class="p-3 rounded-xl bg-[#fff6eb] border border-[var(--orange)] text-xs space-y-2">
+                <div class="font-bold text-[var(--orange)]">⚠️ 無法直接從「${fromTr.name}」前往「${toTr.name}」</div>
+                <p class="leading-relaxed">${blockMsg}</p>
+                ${nearestHub.hub && nearestHub.hub.id !== fromTr.id ? `
+                  <div class="opacity-85">出發端最近機場樞紐：<b>${nearestHub.hub.name}（${nearestHub.hub.id}）</b>，約 ${nearestHub.dist} km。</div>
+                ` : ""}
+                ${targetHub.hub && targetHub.hub.id !== toTr.id ? `
+                  <div class="opacity-85">目的地最近機場樞紐：<b>${targetHub.hub.name}（${targetHub.hub.id}）</b>，約 ${targetHub.dist} km。</div>
+                ` : ""}
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${nearestHub.hub && nearestHub.hub.id !== fromTr.id ? `<button id="route-to-hub" data-hub-id="${nearestHub.hub.id}" class="btn-secondary px-3 py-1.5 rounded-lg font-bold">✈️ 改看前往 ${nearestHub.hub.name}</button>` : ""}
+                  <button id="route-rest" class="px-3 py-1.5 rounded-lg border border-[var(--green)] text-[var(--green)] bg-white font-bold">🛏️ 就地過夜 (+1天／補配額)</button>
+                </div>
+              </div>
+            `}
+
+            <div class="flex justify-end pt-1">
+              <button id="cancel-route" class="px-4 py-2 rounded-lg atlas-sub font-bold text-xs">返回地圖</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderMiniGameHTML(tr) {
+      if (!tr || !tr.miniGame || state.miniGameDone) return "";
+      const mg = tr.miniGame;
+      const swap = (tr.id.charCodeAt(2) % 2) === 1;
+      const btns = swap
+        ? [{ kind: "bad", label: mg.bad }, { kind: "good", label: mg.good }]
+        : [{ kind: "good", label: mg.good }, { kind: "bad", label: mg.bad }];
+      return `
+        <div class="p-3 rounded-xl bg-[#edf2f9] border border-[var(--ocean)] text-xs space-y-2">
+          <div class="font-bold text-[var(--ocean)]">⚡ 現場快問快答（先測直覺，再做決定！）</div>
+          <div>${mg.q}</div>
+          <div class="grid sm:grid-cols-2 gap-2">
+            ${btns.map(b => `<button data-mg="${b.kind}" class="p-2 rounded-lg border border-[var(--edge)] bg-white hover:border-[var(--orange)] font-bold text-left">${b.label}</button>`).join("")}
+          </div>
+        </div>`;
+    }
+
+    function renderAtlasModal() {
+      if (!state.showAtlas) return "";
+      const visitedCount = Object.keys(atlasData.visited || {}).length;
+      return `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm fade-in">
+          <div class="atlas-card w-full max-w-4xl max-h-[88vh] rounded-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--edge)] atlas-sub">
+              <div class="font-serif-tc font-bold text-lg text-[var(--ocean)]">📘 跨周目 80 景田野圖鑑（已探索 ${visitedCount}/80）</div>
+              <div class="flex items-center gap-2">
+                <button id="reset-atlas" class="px-2.5 py-1 rounded text-xs font-bold border border-[var(--brick)] text-[var(--brick)] hover:bg-[#fdf0ef]">清空圖鑑</button>
+                <button id="close-atlas" class="px-2 py-1 rounded hover:bg-black/10 font-bold">✕</button>
+              </div>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4 text-xs">
+              <div class="grid sm:grid-cols-2 gap-3">
+                <div class="p-3 rounded-xl atlas-sub">
+                  <div class="font-bold text-[var(--green)] mb-1">🏆 已收集平安／榮譽結局（${atlasData.endings.length}）</div>
+                  <div>${atlasData.endings.length ? atlasData.endings.map(e => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded bg-white border border-[var(--edge)]">${e}</span>`).join("") : "尚未達成"}</div>
+                </div>
+                <div class="p-3 rounded-xl atlas-sub">
+                  <div class="font-bold text-[var(--brick)] mb-1">⚠️ 已觸發危機／警示結局（${atlasData.deaths.length}）</div>
+                  <div>${atlasData.deaths.length ? atlasData.deaths.map(e => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded bg-white border border-[var(--edge)]">${e}</span>`).join("") : "尚未觸發"}</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                ${TRIGGERS.map(tr => {
+                  const hit = atlasData.visited && atlasData.visited[tr.id];
+                  const meta = CAT_META[tr.cat] || CAT_META.human;
+                  return `<div class="p-2 rounded-lg border ${hit ? "border-[var(--green)] bg-[#eef7f2]" : "border-[var(--edge)] bg-white opacity-60"}">
+                    <div class="flex items-center justify-between font-bold">
+                      <span>${tr.id}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] text-white" style="background:${hit ? "#2d6a4f" : meta.color}">${hit ? "✓" : meta.label.slice(0,2)}</span>
+                    </div>
+                    <div class="font-bold truncate mt-0.5">${tr.name}</div>
+                    <div class="opacity-70 text-[10px]">${tr.country} · ${tr.region}</div>
+                  </div>`;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderTextbookModal() {
+      if (!state.showTextbook) return "";
+      const tabs = ["七國總覽", "地形與季風", "產業與地緣", "旅人自保速查"];
+      const t = state.textbookTab;
+      return `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm fade-in">
+          <div class="atlas-card w-full max-w-3xl max-h-[88vh] rounded-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--edge)] atlas-sub">
+              <div class="font-serif-tc font-bold text-lg text-[var(--ocean)]">📚 課本資料櫃（高中地理南亞單元）</div>
+              <button id="close-tb" class="px-2 py-1 rounded hover:bg-black/10 font-bold">✕</button>
+            </div>
+            <div class="flex gap-1 px-3 pt-2 border-b border-[var(--edge)] overflow-x-auto bg-[var(--parchment)]">
+              ${tabs.map((lb, i) => `<button data-tb-tab="${i}" class="px-3 py-2 text-xs font-bold rounded-t-lg whitespace-nowrap ${t===i ? "bg-[var(--paper)] text-[var(--orange)] border-t border-x border-[var(--edge)]" : "text-[var(--ink-muted)]"}">${lb}</button>`).join("")}
+            </div>
+            <div class="p-4 overflow-y-auto text-sm space-y-3 leading-relaxed">
+              ${t === 0 ? `
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead><tr class="border-b-2 border-[var(--edge)] text-[var(--ocean)]"><th class="p-2">國家</th><th class="p-2">地形／氣候</th><th class="p-2">主要宗教／產業</th><th class="p-2">台灣入境提示</th></tr></thead>
+                  <tbody class="divide-y divide-[var(--edge)]">
+                    <tr><td class="p-2 font-bold">印度</td><td class="p-2">三大地形、季風氣候</td><td class="p-2">印度教；IT外包／農業</td><td class="p-2">電子簽，仰賴駐印代表處</td></tr>
+                    <tr><td class="p-2 font-bold">尼泊爾</td><td class="p-2">喜馬拉雅垂直氣候</td><td class="p-2">印度教／佛教；觀光</td><td class="p-2">落地簽友善，登山須許可</td></tr>
+                    <tr><td class="p-2 font-bold">巴基斯坦</td><td class="p-2">印度河平原／乾燥</td><td class="p-2">伊斯蘭教；灌溉農業</td><td class="p-2">審查嚴格、邊境多管制</td></tr>
+                    <tr><td class="p-2 font-bold">斯里蘭卡</td><td class="p-2">島嶼、雙季風</td><td class="p-2">佛教；紅茶／航運</td><td class="p-2">電子旅行授權（ETA）</td></tr>
+                    <tr><td class="p-2 font-bold">孟加拉</td><td class="p-2">大三角洲低地</td><td class="p-2">伊斯蘭教；成衣代工</td><td class="p-2">需預先辦理簽證</td></tr>
+                    <tr><td class="p-2 font-bold">不丹</td><td class="p-2">高山峽谷</td><td class="p-2">佛教；水力發電／GNH</td><td class="p-2">高額 SDF 永續費</td></tr>
+                    <tr><td class="p-2 font-bold">馬爾地夫</td><td class="p-2">珊瑚環礁</td><td class="p-2">伊斯蘭教；觀光漁業</td><td class="p-2">落地簽友善</td></tr>
+                  </tbody>
+                </table>
+                <div class="p-3 rounded-xl atlas-sub text-xs mt-3 space-y-1">
+                  <b class="text-[var(--ocean)]">📏 交通距離與真實耗時對照：</b><br/>
+                  • 陸路短程（嘟嘟車／巴士）：基礎配額 320 km／日（高山 ×1.9、雨季 ×1.5）。<br/>
+                  • 長程火車：同陸塊單日約 680 km，如新德里↔邦加羅爾（約 1,750 km）需耗時 3 天。<br/>
+                  • 跨國航班：須於 ✈ 機場樞紐起降；如尼泊爾加德滿都↔馬爾地夫馬列（約 2,600+ km 且隔海），須經德里／可倫坡轉機耗時 2 天。
+                </div>` : ""}
+              ${t === 1 ? `
+                <div class="p-3 rounded-xl atlas-sub text-xs space-y-2">
+                  <b>三大地形帶：</b> 北部喜馬拉雅褶曲山地（高海拔垂直氣候）、中部印度大平原（沖積農業精華）、南部德干高原（熔岩高原黑土棉區）與島嶼環礁。<br/>
+                  <b>三季季風韻律：</b> 乾涼季（11–2月，東北季風）、熱季（3–5月，內陸酷熱）、雨季（6–9月，西南季風帶來迎風坡地形雨，乞拉朋吉年雨量破 11,000 mm）。<br/>
+                  <b>氣候例外：</b> 清奈位於東岸，受東北季風迎風抬升影響，雨季反而落在秋末冬初（10–12月）。
+                </div>` : ""}
+              ${t === 2 ? `
+                <div class="p-3 rounded-xl atlas-sub text-xs space-y-2">
+                  <b>綠色革命：</b> 提升糧食產量但也引發地下水超抽與土壤鹽鹼化。<br/>
+                  <b>全球分工：</b> 印度邦加羅爾 BPO 軟體外包、孟加拉達卡快時尚成衣、斯里蘭卡錫蘭紅茶栽培業。<br/>
+                  <b>地緣熱點：</b> 印巴《印度河水協定》與喀什米爾、斯里蘭卡漢班托塔港債務外交、不丹 GNH 與 SDF 永續觀光。
+                </div>` : ""}
+              ${t === 3 ? `
+                <div class="p-3 rounded-xl atlas-sub text-xs space-y-2">
+                  <b>三大保命原則：</b> ① 高山症唯一確定解藥是「下降海拔」；② 遇離岸流平行海岸側向游離；③ 戒心維持在 30–82 的平衡區間，既不被詐騙也不錯失友善在地協助。<br/>
+                  <b>急難救助：</b> 多數南亞國家無正式邦交，赴印及周邊地區應事先投保含緊急醫療撤離之保險，緊急時聯繫駐印度相關代表處。
+                </div>` : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 12. 主渲染函式 render()
+    // =========================================================================
+    function render() {
+      const app = document.getElementById("app");
+      if (!app) return;
+
+      let html = "";
+
+      if (state.screen === "TITLE_SETUP") {
+        const aMeta = AGES[state.age];
+        let gearSum = 0;
+        state.items.forEach(id => { const g = GEAR_ITEMS.find(x => x.id === id); if (g) gearSum += g.cost; });
+        const previewMoney = Math.max(12000, aMeta.money - gearSum);
+
+        html = `
+          <div class="max-w-4xl mx-auto w-full px-3 py-6 sm:py-8 space-y-5 fade-in">
+            <div class="atlas-card rounded-2xl p-5 sm:p-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] pb-4">
+                <div>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full atlas-sub text-[var(--orange)]">台灣高中地理・2D 地圖探索遊戲（完整 80 景）</span>
+                  <h1 class="font-serif-tc text-2xl sm:text-4xl font-black text-[var(--ocean)] mt-1">季風下的背包客：南亞 80 景與危機</h1>
+                </div>
+                <div class="flex gap-2">
+                  <button id="open-atlas" class="px-3 py-1.5 rounded-lg text-xs font-bold atlas-sub">📘 80景圖鑑</button>
+                  <button id="open-tb" class="px-3 py-1.5 rounded-lg text-xs font-bold atlas-sub">📚 課本資料櫃</button>
+                </div>
+              </div>
+
+              <!-- 行程模式 -->
+              <div class="grid sm:grid-cols-2 gap-3">
+                <button data-mode="classroom" class="p-3 rounded-xl border-2 text-left ${state.mode==="classroom" ? "border-[var(--orange)] bg-[#fff6eb]" : "border-[var(--edge)]"}">
+                  <div class="font-bold text-sm text-[var(--orange)]">⏱️ 課堂快閃模式（約 10 分鐘）</div>
+                  <div class="text-xs opacity-80 mt-0.5">限時 10 天，聚焦起始區與鄰近 1–2 國（約走 8–10 個點）。</div>
+                </button>
+                <button data-mode="full" class="p-3 rounded-xl border-2 text-left ${state.mode==="full" ? "border-[var(--ocean)] bg-[#edf2f9]" : "border-[var(--edge)]"}">
+                  <div class="font-bold text-sm text-[var(--ocean)]">🌍 回家完整模式（約 20 分鐘）</div>
+                  <div class="text-xs opacity-80 mt-0.5">開放 24 天跨國環遊，可搭機轉機探險（約走 16–20 個點）。</div>
+                </button>
+              </div>
+
+              <!-- 三重主角設定 -->
+              <div class="grid sm:grid-cols-3 gap-3 text-xs">
+                <label class="block p-3 rounded-xl atlas-sub">
+                  <div class="font-bold mb-1">1. 主角性別</div>
+                  <select id="sel-gender" class="w-full p-2 rounded border border-[var(--edge)] bg-white">
+                    ${Object.values(GENDERS).map(g => `<option value="${g.id}" ${state.gender===g.id?"selected":""}>${g.label}</option>`).join("")}
+                  </select>
+                  <p class="mt-1.5 opacity-80 leading-snug">${GENDERS[state.gender].note}</p>
+                </label>
+                <label class="block p-3 rounded-xl atlas-sub">
+                  <div class="font-bold mb-1">2. 年齡區間</div>
+                  <select id="sel-age" class="w-full p-2 rounded border border-[var(--edge)] bg-white">
+                    ${Object.values(AGES).map(a => `<option value="${a.id}" ${state.age===a.id?"selected":""}>${a.label}</option>`).join("")}
+                  </select>
+                  <p class="mt-1.5 opacity-80 leading-snug">${AGES[state.age].note}</p>
+                </label>
+                <label class="block p-3 rounded-xl atlas-sub">
+                  <div class="font-bold mb-1">3. 同行組成</div>
+                  <select id="sel-group" class="w-full p-2 rounded border border-[var(--edge)] bg-white">
+                    ${Object.values(GROUPS).map(gr => `<option value="${gr.id}" ${state.group===gr.id?"selected":""}>${gr.label}</option>`).join("")}
+                  </select>
+                  <p class="mt-1.5 opacity-80 leading-snug">${GROUPS[state.group].note}</p>
+                </label>
+              </div>
+
+              <!-- 季節與首站 -->
+              <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                <label class="block p-3 rounded-xl atlas-sub">
+                  <div class="font-bold mb-1">出發季節</div>
+                  <select id="sel-season" class="w-full p-2 rounded border border-[var(--edge)] bg-white">
+                    ${Object.values(SEASONS).map(s => `<option value="${s.id}" ${state.season===s.id?"selected":""}>${s.label}</option>`).join("")}
+                  </select>
+                  <p class="mt-1.5 opacity-80">${SEASONS[state.season].desc}</p>
+                </label>
+                <label class="block p-3 rounded-xl atlas-sub">
+                  <div class="font-bold mb-1">首站入境國家</div>
+                  <select id="sel-port" class="w-full p-2 rounded border border-[var(--edge)] bg-white">
+                    ${START_PORTS.map(p => `<option value="${p.id}" ${state.startPort===p.id?"selected":""}>${p.country}（${p.city}）</option>`).join("")}
+                  </select>
+                  <p class="mt-1.5 opacity-80">${START_PORTS.find(p => p.id === state.startPort)?.visa}</p>
+                </label>
+              </div>
+
+              <!-- 行前整備 -->
+              <div class="space-y-2">
+                <div class="text-xs font-bold text-[var(--ocean)]">行前整備勾選（消耗遊戲模擬旅費）</div>
+                <div class="grid sm:grid-cols-2 gap-2 text-xs">
+                  ${GEAR_ITEMS.map(g => {
+                    const checked = state.items.includes(g.id);
+                    return `<label class="flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer ${checked ? "border-[var(--green)] bg-[#eef7f2]" : "border-[var(--edge)] bg-white"}">
+                      <input type="checkbox" data-gear="${g.id}" ${checked?"checked":""} class="mt-0.5"/>
+                      <div>
+                        <div class="font-bold">${g.name} <span class="text-[var(--orange)]">-${g.cost.toLocaleString()}</span></div>
+                        <div class="opacity-75">${g.desc}</div>
+                      </div>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+
+              <!-- 預覽與起飛 -->
+              <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-[var(--edge)]">
+                <div class="text-xs flex flex-wrap gap-2">
+                  <span class="px-2.5 py-1 rounded-full atlas-sub font-bold">起始資金：NT$${previewMoney.toLocaleString()}</span>
+                  <span class="px-2.5 py-1 rounded-full atlas-sub font-bold">HP：${aMeta.hp}</span>
+                  <span class="px-2.5 py-1 rounded-full atlas-sub font-bold">戒心：${aMeta.vig + (GROUPS[state.group].vigMod||0)}</span>
+                </div>
+                <button id="btn-start" class="btn-primary w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-base shadow-lg">
+                  ✈️ 從桃園起飛・開始探索
+                </button>
+              </div>
+            </div>
+          </div>
+          ${renderAtlasModal()}${renderTextbookModal()}`;
+      } else if (state.screen === "MAP_EXPLORE") {
+        const isWarn = state.hp <= 30 || state.money < 5000 || state.vig < 30 || state.vig > 82;
+        html = `
+          <div class="h-screen flex flex-col overflow-hidden">
+            <!-- Top HUD -->
+            <header class="shrink-0 z-30 border-b border-[var(--edge)] bg-[var(--paper)] px-2 sm:px-3 py-2">
+              <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span class="px-2 py-1 rounded-lg font-bold atlas-sub">💰 NT$${state.money.toLocaleString()}</span>
+                  <span class="px-2 py-1 rounded-lg font-bold atlas-sub ${state.hp<=30?"crisis-ring text-[var(--brick)]":""}">❤️ HP ${state.hp}</span>
+                  <span class="px-2 py-1 rounded-lg font-bold atlas-sub ${(state.vig<30||state.vig>82)?"text-[var(--orange)]":""}">🛡️ 戒心 ${state.vig}</span>
+                  <span class="px-2 py-1 rounded-lg font-bold atlas-sub">🛂 證件 ${state.pass}</span>
+                  <span class="px-2 py-1 rounded-lg font-bold atlas-sub">📍 印記 ${state.geo}</span>
+                  <span class="px-2 py-1 rounded-lg bg-[var(--green)] text-white font-bold">🛣️ 今日配額 ${state.dailyMoveLeft} km</span>
+                  <span class="hidden md:inline px-2 py-1 rounded-lg bg-[var(--ocean)] text-white font-bold">第 ${state.day}/${state.maxDays} 天 · ${SEASONS[state.season].short} · ${state.visitedIds.length}/80</span>
+                  <span class="hidden lg:inline px-2 py-1 rounded-lg border border-[var(--edge)]">${GENDERS[state.gender].short}·${AGES[state.age].short}·${GROUPS[state.group].short}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-rest-cheap" class="px-2 py-1 rounded atlas-sub font-bold" title="省錢過夜 +1天">🛏️ 過夜</button>
+                  <button id="toggle-sfx" class="px-2 py-1 rounded atlas-sub font-bold">${SFX.enabled ? "🔊" : "🔇"}</button>
+                  <button id="open-atlas" class="px-2 py-1 rounded atlas-sub font-bold">📘 圖鑑</button>
+                  <button id="open-tb" class="px-2 py-1 rounded atlas-sub font-bold">📚 資料櫃</button>
+                  <button id="btn-home-end" class="px-2.5 py-1 rounded bg-[var(--brick)] text-white font-bold">✈️ 返台結算</button>
+                </div>
+              </div>
+            </header>
+
+            <!-- Map Viewport -->
+            <div class="relative flex-1 w-full overflow-hidden">
+              <canvas id="map-canvas"></canvas>
+              <div id="map-tooltip" style="display:none" class="fixed z-40 pointer-events-none px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--edge)] shadow-lg text-xs max-w-[220px]"></div>
+
+              <!-- Floating Bottom-Left Filters -->
+              <div class="absolute bottom-3 left-3 z-20 flex flex-wrap gap-1.5 max-w-[75vw]">
+                ${[
+                  ["all","全部"], ["unvisited","未造訪"], ["nature","自然人文"], ["econ","經濟地緣"], ["scam","詐騙實務"], ["danger","高危生死"]
+                ].map(([k, lb]) => `<button data-filter="${k}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow ${state.filter===k ? "bg-[var(--ocean)] text-white" : "bg-[var(--paper)] border border-[var(--edge)]"}">${lb}</button>`).join("")}
+                <button id="btn-rec" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow bg-[var(--orange)] text-white">🧭 推薦下一站</button>
+              </div>
+
+              <!-- Floating Bottom-Right Zoom -->
+              <div class="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5">
+                <button id="btn-zi" class="w-9 h-9 rounded-lg shadow bg-[var(--paper)] border border-[var(--edge)] font-bold text-lg">+</button>
+                <button id="btn-zo" class="w-9 h-9 rounded-lg shadow bg-[var(--paper)] border border-[var(--edge)] font-bold text-lg">−</button>
+                <button id="btn-center" class="w-9 h-9 rounded-lg shadow bg-[var(--paper)] border border-[var(--edge)] font-bold text-sm" title="回到人物位置">◎</button>
+              </div>
+
+              ${isWarn ? `<div class="absolute top-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-[var(--brick)] text-white text-xs font-bold shadow">⚠️ 狀態警戒：請留意健康、資金或戒心平衡！</div>` : ""}
+            </div>
+          </div>
+          ${renderRoutePlannerModal()}${renderAtlasModal()}${renderTextbookModal()}`;
+      } else if (state.screen === "EVENT_MODAL" && state.activeTrigger) {
+        const tr = state.activeTrigger;
+        const res = state.activeResolved || { notes: [], choices: tr.choices };
+        html = `
+          <div class="min-h-screen flex items-center justify-center p-3 bg-black/55 backdrop-blur-sm">
+            <div class="atlas-card w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6 space-y-3.5 fade-in">
+              ${buildSceneSVG(tr, state.season)}
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-serif-tc text-xl font-black text-[var(--ocean)]">${tr.country}・${tr.name}</h2>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded atlas-sub">${tr.textbook}</span>
+              </div>
+
+              ${res.notes.length ? `
+                <div class="p-2.5 rounded-xl bg-[#fff6eb] border border-[var(--orange)] text-xs space-y-1">
+                  <div class="font-bold text-[var(--orange)]">👤 你的身分／季節觸發效應：</div>
+                  ${res.notes.map(n => `<div>${n}</div>`).join("")}
+                </div>` : ""}
+
+              ${!state.outcome ? `
+                <p class="text-sm leading-relaxed">${tr.desc}</p>
+                ${renderMiniGameHTML(tr)}
+                ${state.miniGameResult ? `<div class="p-2 rounded-lg text-xs font-bold ${state.miniGameResult.ok ? "bg-[#eef7f2] text-[var(--green)]" : "bg-[#fdf0ef] text-[var(--brick)]"}">${state.miniGameResult.msg}</div>` : ""}
+                <div class="space-y-2 pt-1">
+                  ${res.choices.map((c, i) => `
+                    <button data-choice="${i}" class="w-full p-3 rounded-xl border-2 border-[var(--edge)] bg-white hover:border-[var(--orange)] text-left text-sm font-medium transition-all">
+                      <span class="inline-block w-5 h-5 rounded-full text-center text-xs font-bold text-white bg-[var(--ocean)] mr-2">${i+1}</span>${c.l}
+                    </button>`).join("")}
+                </div>
+              ` : `
+                <div class="p-3.5 rounded-xl atlas-sub space-y-2">
+                  <div class="font-bold text-sm text-[var(--ocean)]">${state.outcome.ch.r}</div>
+                  <div class="flex flex-wrap gap-1.5 text-xs font-bold">
+                    ${state.outcome.ch.dm!==0 ? `<span class="px-2 py-0.5 rounded bg-white border">資金 ${state.outcome.ch.dm>0?"+":""}${state.outcome.ch.dm}</span>` : ""}
+                    ${state.outcome.ch.dh!==0 ? `<span class="px-2 py-0.5 rounded bg-white border">HP ${state.outcome.ch.dh>0?"+":""}${state.outcome.ch.dh}</span>` : ""}
+                    ${state.outcome.ch.dv!==0 ? `<span class="px-2 py-0.5 rounded bg-white border">戒心 ${state.outcome.ch.dv>0?"+":""}${state.outcome.ch.dv}</span>` : ""}
+                    ${state.outcome.ch.dp!==0 ? `<span class="px-2 py-0.5 rounded bg-white border">證件 ${state.outcome.ch.dp>0?"+":""}${state.outcome.ch.dp}</span>` : ""}
+                    ${state.outcome.ch.dg!==0 ? `<span class="px-2 py-0.5 rounded bg-white border">印記 +${state.outcome.ch.dg}</span>` : ""}
+                  </div>
+                </div>
+                <div class="p-3 rounded-xl border border-[var(--edge)] bg-[#f9f4e8] text-xs leading-relaxed">
+                  <b class="text-[var(--green)]">📖 地理課本核心解析：</b> ${state.outcome.insight}
+                </div>
+                <button id="btn-next" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">
+                  ${tr.id === "T01" ? "🛫 飛抵首站國家，展開地圖探索！" : "繼續探索南亞地圖 →"}
+                </button>
+              `}
+            </div>
+          </div>`;
+      } else if (state.screen === "ENDING") {
+        const ei = state.endingInfo;
+        html = `
+          <div class="max-w-3xl mx-auto px-3 py-8 fade-in">
+            <div class="atlas-card rounded-2xl p-6 sm:p-8 space-y-5">
+              <div class="text-center space-y-2 border-b border-[var(--edge)] pb-4">
+                <div class="text-5xl">${ei.badge}</div>
+                <div class="text-xs font-bold tracking-widest text-[var(--orange)]">南亞旅途田野檔案卡</div>
+                <h2 class="font-serif-tc text-2xl sm:text-3xl font-black text-[var(--ocean)]">${ei.title}</h2>
+                <p class="text-sm opacity-85">${ei.desc}</p>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                <div class="p-3 rounded-xl atlas-sub"><div class="opacity-70">剩餘資金</div><div class="text-base font-bold">NT$${state.money.toLocaleString()}</div></div>
+                <div class="p-3 rounded-xl atlas-sub"><div class="opacity-70">最終 HP</div><div class="text-base font-bold">${state.hp}</div></div>
+                <div class="p-3 rounded-xl atlas-sub"><div class="opacity-70">地理印記</div><div class="text-base font-bold">${state.geo}</div></div>
+                <div class="p-3 rounded-xl atlas-sub"><div class="opacity-70">本輪探索</div><div class="text-base font-bold">${state.visitedIds.length} 景</div></div>
+              </div>
+              <div class="space-y-2">
+                <div class="text-xs font-bold text-[var(--ocean)]">本輪造訪路線（已自動寫入跨周目圖鑑）</div>
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                  ${state.travelLog.map(l => `<span class="px-2 py-1 rounded border border-[var(--edge)] bg-white">D${l.day} ${l.id} ${l.name}</span>`).join("")}
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3 pt-2 no-print">
+                <button id="btn-replay" class="btn-primary flex-1 py-3 rounded-xl font-bold text-sm">再飛一趟（保留圖鑑）</button>
+                <button id="btn-print" class="btn-secondary flex-1 py-3 rounded-xl font-bold text-sm">🖨️ 列印田野檔案卡</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      app.innerHTML = html;
+      bindUIEvents();
+      if (state.screen === "MAP_EXPLORE") bindMapEvents();
+    }
+
+    function bindUIEvents() {
+      const q = (id) => document.getElementById(id);
+      if (q("open-atlas")) q("open-atlas").onclick = () => { state.showAtlas = true; render(); };
+      if (q("close-atlas")) q("close-atlas").onclick = () => { state.showAtlas = false; render(); };
+      if (q("reset-atlas")) q("reset-atlas").onclick = () => { atlasData = { visited:{}, endings:[], deaths:[] }; saveAtlas(atlasData); render(); };
+      if (q("open-tb")) q("open-tb").onclick = () => { state.showTextbook = true; render(); };
+      if (q("close-tb")) q("close-tb").onclick = () => { state.showTextbook = false; render(); };
+      document.querySelectorAll("[data-tb-tab]").forEach(el => {
+        el.onclick = () => { state.textbookTab = Number(el.dataset.tbTab); render(); };
+      });
+      document.querySelectorAll("[data-mode]").forEach(el => {
+        el.onclick = () => { state.mode = el.dataset.mode; render(); };
+      });
+      if (q("sel-gender")) q("sel-gender").onchange = (e) => { state.gender = e.target.value; render(); };
+      if (q("sel-age")) q("sel-age").onchange = (e) => { state.age = e.target.value; render(); };
+      if (q("sel-group")) q("sel-group").onchange = (e) => { state.group = e.target.value; render(); };
+      if (q("sel-season")) q("sel-season").onchange = (e) => { state.season = e.target.value; render(); };
+      if (q("sel-port")) q("sel-port").onchange = (e) => { state.startPort = e.target.value; render(); };
+      document.querySelectorAll("[data-gear]").forEach(el => {
+        el.onchange = () => {
+          const gid = el.dataset.gear;
+          if (el.checked && !state.items.includes(gid)) state.items.push(gid);
+          else if (!el.checked) state.items = state.items.filter(x => x !== gid);
+          render();
+        };
+      });
+      if (q("btn-start")) q("btn-start").onclick = startTrip;
+      if (q("btn-rest-cheap")) q("btn-rest-cheap").onclick = () => restOvernight(false);
+      if (q("close-route")) q("close-route").onclick = () => { state.routeTarget = null; render(); };
+      if (q("cancel-route")) q("cancel-route").onclick = () => { state.routeTarget = null; render(); };
+      if (q("route-rest")) q("route-rest").onclick = () => restOvernight(false);
+      if (q("route-to-hub")) q("route-to-hub").onclick = () => {
+        const hid = q("route-to-hub").dataset.hubId;
+        if (hid) openRoutePlanner(hid);
+      };
+      document.querySelectorAll("[data-route-opt]").forEach(el => {
+        el.onclick = () => startTransit(Number(el.dataset.routeOpt));
+      });
+      if (q("toggle-sfx")) q("toggle-sfx").onclick = () => { SFX.enabled = !SFX.enabled; render(); };
+      if (q("btn-home-end")) q("btn-home-end").onclick = () => finishEnding("safe");
+      if (q("btn-rec")) q("btn-rec").onclick = recommendNext;
+      if (q("btn-zi")) q("btn-zi").onclick = () => { state.zoom = Math.min(2.6, state.zoom * 1.2); };
+      if (q("btn-zo")) q("btn-zo").onclick = () => { state.zoom = Math.max(0.65, state.zoom * 0.82); };
+      if (q("btn-center")) q("btn-center").onclick = () => { state.camX = state.px; state.camY = state.py; };
+      document.querySelectorAll("[data-filter]").forEach(el => {
+        el.onclick = () => { state.filter = el.dataset.filter; render(); };
+      });
+      document.querySelectorAll("[data-mg]").forEach(el => {
+        el.onclick = () => {
+          const ok = el.dataset.mg === "good";
+          state.miniGameDone = true;
+          if (ok) {
+            state.vig = Math.min(100, state.vig + 6);
+            state.geo += 1;
+            SFX.good();
+            state.miniGameResult = { ok: true, msg: "✅ 判斷正確！戒心 +6、地理印記 +1" };
+          } else {
+            state.hp = Math.max(5, state.hp - 6);
+            state.vig = Math.max(0, state.vig - 5);
+            SFX.scam();
+            state.miniGameResult = { ok: false, msg: "⚠️ 判斷失誤！HP -6、戒心 -5" };
+          }
+          render();
+        };
+      });
+      document.querySelectorAll("[data-choice]").forEach(el => {
+        el.onclick = () => applyChoice(Number(el.dataset.choice));
+      });
+      if (q("btn-next")) q("btn-next").onclick = closeEventAndProceed;
+      if (q("btn-replay")) q("btn-replay").onclick = () => { state.screen = "TITLE_SETUP"; render(); };
+      if (q("btn-print")) q("btn-print").onclick = () => window.print();
+    }
+
+    // Keyboard controls
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code) && state.screen === "MAP_EXPLORE") {
+        e.preventDefault();
+      }
+      keysDown[e.code] = true;
+    });
+    window.addEventListener("keyup", (e) => { keysDown[e.code] = false; });
+    window.addEventListener("resize", () => { if (state.screen === "MAP_EXPLORE") render(); });
+
+    // Boot
+    render();
+    startMapLoop();
+  })();
+  </script>
+</body>
+</html>
